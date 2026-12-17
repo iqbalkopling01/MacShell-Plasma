@@ -383,6 +383,15 @@ def uninstall(paths: dict[str, Path], *, dry_run: bool = False) -> None:
                        XDG_DATA_HOME=str(paths["data"].parent),
                        MACSHELL_PLASMA_CONFIG_DIR=str(paths["settings"]))
         subprocess.run([sys.executable, str(csd_helper), "cleanup"], env=csd_env, check=False)
+    osd_helper = paths["data"] / "integrations/osd_policy.py"
+    osd_lease = paths["state"] / "osd-lease.json"
+    if osd_helper.is_file() and osd_lease.is_file():
+        osd_env = dict(os.environ,
+                       XDG_CONFIG_HOME=str(paths["settings"].parent),
+                       XDG_STATE_HOME=str(paths["state"].parent),
+                       MACSHELL_PLASMA_CONFIG_DIR=str(paths["settings"]))
+        subprocess.run([sys.executable, str(osd_helper), "restore"], env=osd_env,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     with installation_lock(paths):
         current = load_manifest(paths)
         if not current:

@@ -20,6 +20,8 @@ Singleton {
     property string notificationError: "Notification service is unavailable."
     property int appMenuRevision: 0
     property bool nativeBlurAvailable: false
+    property var osdEvent: null
+    property int lastOsdSeq: 0
     property string lastError: ""
     property var windows: []
     property var outputs: []
@@ -77,6 +79,10 @@ Singleton {
         notificationError = notificationAvailable ? "" : String(s.notificationError || "Notification service is unavailable.");
         appMenuRevision = Number(s.appMenuRevision || 0);
         nativeBlurAvailable = connected && !!s.capabilities && s.capabilities.nativeBlurAvailable === true;
+        if (connected && s.osdEvent && Number(s.osdEvent.seq || 0) > lastOsdSeq) {
+            lastOsdSeq = Number(s.osdEvent.seq);
+            osdEvent = s.osdEvent;
+        }
         if (s.error) lastError = String(s.error);
         else if (connected) lastError = "";
         if (!connected) { actionQueue = []; actionCallbacks = []; }

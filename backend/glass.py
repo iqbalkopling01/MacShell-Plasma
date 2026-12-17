@@ -11,6 +11,7 @@ import tempfile
 DEFAULTS = dict(
     renderer='native',
     profile='balanced',
+    variant='clear',
     options=dict(
         blur=8, refraction=1, thickness=18, transparency=.78, tint=.15,
         highlight=.5, shadow=.5, saturation=1.1, radius=1,
@@ -38,6 +39,8 @@ def normalize(data, previous=None):
     if req_renderer in ('native','translucent','advanced','true-liquid-glass'):
         result['renderer'] = req_renderer
     if data.get('profile') in ('gaming','balanced','ultra'): result['profile'] = data['profile']
+    if data.get('variant') in ('clear','tinted'): result['variant'] = data['variant']
+    elif 'variant' not in result: result['variant'] = 'clear'
     for key, value in data.get('options', {}).items():
         if key in LIMITS and isinstance(value, (int,float)) and not isinstance(value,bool) and math.isfinite(value):
             lo,hi=LIMITS[key]; result['options'][key]=max(lo,min(hi,value))
@@ -193,12 +196,24 @@ class Controller:
             self.attempted.intersection_update(desired)
             next_sent={}
             is_tlg=self.preferences['renderer']=='true-liquid-glass'
+            is_tinted=self.preferences.get('variant','clear')=='tinted'
             fill_saver=float(self.preferences['options'].get('fillRateSaver',1))>=0.5
             for key,surface in desired.items():
                 fields={k:v for k,v in surface.items() if k not in ('id','pid','visible') and isinstance(v,(int,float,bool)) and math.isfinite(v)}
                 radius=fields.get('radius',26)
                 if isinstance(surface.get('windowTitle'),str): fields['windowTitle']=surface['windowTitle'][:256]
                 fields.update(self.preferences['options']); fields['radius']=radius
+                base_tint=float(fields.get('tint',0.15))
+                base_trans=float(fields.get('transparency',0.78))
+                base_hi=float(fields.get('highlight',0.5))
+                if is_tinted:
+                    fields['tint']=min(0.92, base_tint + 0.18)
+                    fields['transparency']=max(0.32, base_trans - 0.16)
+                    fields['highlight']=max(0.05, base_hi * 0.82)
+                else:
+                    fields['tint']=max(0.03, base_tint * 0.72)
+                    fields['transparency']=min(0.95, base_trans + 0.08)
+                    fields['highlight']=min(1.5, base_hi * 1.18)
                 fields['materialStyle']=1 if is_tlg else 0
                 area=float(fields.get('width',0))*float(fields.get('height',0))
                 fields['largeSurface']=bool(fields.get('largeSurface',False) or (fill_saver and area>LARGE_SURFACE_AREA_PX))

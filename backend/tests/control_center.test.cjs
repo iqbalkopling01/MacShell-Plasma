@@ -135,4 +135,29 @@ const filesMode = spotCtx.mergeSpotlightResults('file downloads', true, [], fals
 assert.equal(filesMode[0].title, 'Downloads');
 assert.equal(filesMode[1].title, 'MacShell-Plasma-0.2.0');
 
+// Sprint 1 (P0.1 & P0.2): Adaptive Tahoe OSD HUD & Borderless Tahoe Menu Bar contract
+assert.ok(/property\s+bool\s+barGlass:\s*false/.test(source), 'Borderless Tahoe Menu Bar must default barGlass to false');
+assert.ok(/property\s+real\s+barBgOpacity:\s*0(?:\.0+)?\b/.test(source), 'Borderless Tahoe Menu Bar must default barBgOpacity to 0');
+
+const osdCtx = vm.createContext({
+    I18n: { tr: s => s },
+    Qt: { rgba: (r, g, b, a) => `rgba(${r},${g},${b},${a})` }
+});
+vm.runInContext(
+    method('osdColorsForMode') + '\n' +
+    method('osdTitleForEvent') + '\n' +
+    method('osdValueLabelForEvent'),
+    osdCtx
+);
+const darkOsd = osdCtx.osdColorsForMode(true, false, '');
+const lightOsd = osdCtx.osdColorsForMode(false, false, '');
+assert.notEqual(darkOsd.fg, lightOsd.fg, 'OSD HUD foreground must adapt between Dark Mode and Light Mode (never hardcoded white)');
+assert.equal(osdCtx.osdTitleForEvent('mic', true, ''), 'Microphone Off');
+assert.equal(osdCtx.osdTitleForEvent('kbd_brightness', false, ''), 'Keyboard');
+assert.equal(osdCtx.osdTitleForEvent('powerprofile', false, 'performance'), 'Power Mode');
+assert.equal(osdCtx.osdValueLabelForEvent('powerprofile', 1, false, 'power-saver'), 'Low Power');
+assert.equal(osdCtx.osdValueLabelForEvent('volume', 0.64, true, ''), 'Muted');
+assert.equal(osdCtx.osdValueLabelForEvent('brightness', 0.75, false, ''), '75%');
+
+
 

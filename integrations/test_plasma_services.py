@@ -325,6 +325,18 @@ class ServicesTest(unittest.TestCase):
                 self.assertEqual([item["path"] for item in safe["folders"]], [str(tricky)])
                 self.assertFalse((home / "PWNED").exists())
 
+    def test_osd_policy_subcommand_routes_modes(self):
+        import sys
+        fake_osd = type(sys)("osd_policy")
+        calls = []
+        fake_osd.apply = lambda mode: (calls.append(mode) or {"ok": True, "mode": mode, "changed": mode != "status"})
+        with patch.dict(sys.modules, {"osd_policy": fake_osd}):
+            res = svc.osd_policy(self.args("osd-policy", "enable"))
+            self.assertTrue(res["ok"])
+            res2 = svc.osd_policy(self.args("osd-policy", "restore"))
+            self.assertTrue(res2["ok"])
+        self.assertEqual(calls, ["enable", "restore"])
+
 
 if __name__ == "__main__":
     unittest.main()
