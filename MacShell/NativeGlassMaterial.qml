@@ -11,13 +11,17 @@ Item {
     property real shadowAmount: role === "panel" ? 0.6 : 0
     property var windowHost: null
     property bool registerRegion: true
+    // Analytical morph shapes (P0.3): up to 4 region-local {x,y,w,h,r} rects
+    // the compositor SDF fuses with smooth-min blending. Empty = plain rect.
+    property var subRects: []
+    property real blendRadius: 0
     property bool advancedOverride: false
     readonly property bool advancedMaterial: registerRegion ? registeredRegion.advancedActive : advancedOverride
     readonly property real effectiveRadius: cornerR * Number(PlasmaVisuals.options.radius)
     readonly property real effectiveShadow: shadowAmount * Number(PlasmaVisuals.options.shadow) * 2
     readonly property real alpha: PlasmaVisuals.materialAlpha(dark, role, tint, advancedMaterial)
     readonly property string paintKey: [width, height, effectiveRadius, dark, effectiveShadow, material.advancedMaterial, PlasmaVisuals.profile, PlasmaVisuals.variant, PlasmaVisuals.gaming].join("|")
-    NativeGlassRegion { id: registeredRegion; target: material; explicitHost: material.windowHost; logicalRadius: material.effectiveRadius; enabled: material.registerRegion }
+    NativeGlassRegion { id: registeredRegion; target: material; explicitHost: material.windowHost; logicalRadius: material.effectiveRadius; enabled: material.registerRegion; subRects: material.subRects; blendRadius: material.blendRadius }
     Rectangle {
         anchors.fill: parent
         radius: material.effectiveRadius

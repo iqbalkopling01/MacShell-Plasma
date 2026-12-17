@@ -9,8 +9,9 @@ status snapshot only — update it when a status actually changes.
 - P0.1 OSD suppression + Tahoe HUD and P0.2 borderless Menu Bar + Clear/Tinted:
   implemented in `1659ef4`; unit/contract tests pass; main-desktop acceptance
   NOT TESTED yet.
-- P0.3 `subRects` morphing: Spotlight pill↔results wiring is the first slice;
-  Dock preview translucency and popover FBO removal remain.
+- P0.3 `subRects` morphing: IN PROGRESS. Spotlight pill↔results wiring landed
+  2026-12-17 (unit/contract/synthetic verified; nested + main acceptance NOT
+  TESTED). Dock preview translucency and popover FBO removal remain.
 - P0.4 fractional HiDPI: TODO, scale gate stays until nested tests pass.
 - P1.1–P1.5 (Spotlight tabs/Klipper, Control Center overhaul, capture HUD,
   KDE Connect/Live Activities, dynamic wallpaper): TODO.

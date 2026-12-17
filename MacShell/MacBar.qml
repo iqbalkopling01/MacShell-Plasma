@@ -1327,6 +1327,10 @@ Scope {
         property real tintMul: 1.0
         property real shadowAmt: 0.5
         property real flatInner: 0          // 1 = drop the darker inner edge shading (needs the rebuilt liquidglass shader)
+        // Analytical morph shapes for the compositor region (P0.3); region-local
+        // descriptor coordinates. The local liquid shader ignores them.
+        property var subRects: []
+        property real blendRadius: 0
         readonly property real pad: 10
 
         // position inside the popover layer; reads every ancestor's x/y so it re-evaluates when anything moves
@@ -1342,6 +1346,7 @@ Scope {
             anchors.fill: parent
             cornerR: gg.cornerR; dark: gg.gx.dark; tint: gg.gx.tint
             role: "tile"; shadowAmount: gg.shadowAmt * 0.4
+            subRects: gg.subRects; blendRadius: gg.blendRadius
         }
         Loader {
             anchors.fill: parent
@@ -9818,7 +9823,20 @@ Scope {
                         height: listTop + Math.min(items.length > 0 ? items.length : keep, maxRows) * 46 + pad
                         // expands / contracts downward only: the pill above never moves
                         Behavior on height { NumberAnimation { duration: PlasmaVisuals.motion(root.effectiveReduceMotion ? 0 : 220) ; easing.type: Easing.OutCubic } }
-                        GGlass { anchors.fill: parent; gx: spg; cornerR: 32; thickness: 30; strengthMul: 1.0; shadowAmt: 0.14 }
+                        // P0.3 liquid morph: when joined, the compositor region is the SDF union of the
+                        // search pill and the results body, fused by smooth-min blending instead of one
+                        // plain rounded rect. Coordinates are region-local descriptor pixels, so they are
+                        // scaled by spot.uiS (the region rect itself is scene-scaled). Native Blur and the
+                        // local liquid shader keep the existing card; only True Liquid Glass morphs.
+                        GGlass { anchors.fill: parent; gx: spg; cornerR: 32; thickness: 30; strengthMul: 1.0; shadowAmt: 0.14
+                                 blendRadius: spot.joined ? 28 * spot.uiS : 0
+                                 subRects: spot.joined ? [
+                                     { x: resPanel.pad * spot.uiS, y: resPanel.pad * spot.uiS,
+                                       w: spot.width * spot.uiS, h: spRow.height * spot.uiS, r: 24 * spot.uiS },
+                                     { x: 0, y: (resPanel.listTop - 4) * spot.uiS,
+                                       w: resPanel.width * spot.uiS,
+                                       h: Math.max(0, resPanel.height - resPanel.listTop + 4) * spot.uiS, r: 32 * spot.uiS }
+                                 ] : [] }
                         MenuBorder { amount: 0.3; anchors.fill: parent; cornerR: 32; dark: root.panelDarkMode; tint: root.menuBorderColor }
                         Item {
                             x: 8; y: resPanel.listTop

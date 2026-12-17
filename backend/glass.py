@@ -200,9 +200,11 @@ class Controller:
             fill_saver=float(self.preferences['options'].get('fillRateSaver',1))>=0.5
             for key,surface in desired.items():
                 fields={k:v for k,v in surface.items() if k not in ('id','pid','visible') and isinstance(v,(int,float,bool)) and math.isfinite(v)}
-                radius=fields.get('radius',26)
+                radius=fields.get('radius',26); blend=fields.get('blendRadius')
                 if isinstance(surface.get('windowTitle'),str): fields['windowTitle']=surface['windowTitle'][:256]
                 fields.update(self.preferences['options']); fields['radius']=radius
+                # Per-region morph blend (P0.3 subRects) wins over the global option.
+                if blend is not None: fields['blendRadius']=blend
                 base_tint=float(fields.get('tint',0.15))
                 base_trans=float(fields.get('transparency',0.78))
                 base_hi=float(fields.get('highlight',0.5))

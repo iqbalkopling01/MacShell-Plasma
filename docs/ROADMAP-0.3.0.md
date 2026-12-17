@@ -47,7 +47,9 @@ Comparing the full `v0.2.0` codebase (`MacShell/*.qml`, `effects/macshell-refrac
   - Add a **Tahoe Menu Bar Mode** (`"transparent"` default vs `"frosted-bar"` when maximized window touches top vs `"always-filled"`), automatically transitioning to frosted glass when an active maximized window abuts `root.barH`.
   - Add **Liquid Glass Variant (`"clear"` | `"tinted"`)** in `backend/glass.py` and MacShell Settings → Appearance, mapping cleanly to `tint` / `transparency` / `highlight` presets in `PlasmaVisuals.qml` while keeping `Ctrl+Alt+Shift+G` instant Native Blur fallback.
 
-### P0.3 — True Liquid Glass Surface Unification & `subRects` Metaball Morphing
+### P0.3 — True Liquid Glass Surface Unification & `subRects` Metaball Morphing — IN PROGRESS
+
+- **Spotlight slice implemented (2026-12-17):** `NativeGlassMaterial`/`GGlass` now forward `subRects` + `blendRadius` to the registered `NativeGlassRegion`; Spotlight's results card registers pill + results-body morph sub-rects (region-local, UI-scale adjusted) when `joined`, and `backend/glass.py` preserves per-region `blendRadius` over the global option. Verified at unit/contract/synthetic level (`glass_morph.test.cjs`, `test_glass.py` morph test, qmllint + qmlcachegen, SDF waist check). Nested-KWin rendering/hit-testing and main-desktop acceptance: **NOT TESTED**. Remaining P0.3: Dock preview translucency, popover FBO removal, MacBar dropdown morphing.
 - **Current Codebase Finding:**
   - `effects/macshell-refraction/refraction.cpp:107-118` and `MacShell/NativeGlassRegion.qml:63-75` already implement up to 4 `subRects` with smooth-minimum polynomial blending (`sminPoly`, `blendRadius`), but **no QML surface wires `subRects` yet**.
   - `MacShell/GroupedWindowPreview.qml:46-55` paints opaque `#28282c` / `#f4f4f6` inner rectangles inside the refracted Dock preview tooltip.

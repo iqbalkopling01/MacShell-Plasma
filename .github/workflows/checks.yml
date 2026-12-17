@@ -29,6 +29,7 @@ jobs:
           node backend/tests/dock_visibility.test.cjs
           node backend/tests/qml_adapter.test.cjs
           node backend/tests/control_center.test.cjs
+          node backend/tests/glass_morph.test.cjs
           node kwin/tests/bridge.test.cjs
       - name: Temporary HOME installation smoke
         run: /usr/bin/python3 packaging/smoke.py

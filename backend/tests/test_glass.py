@@ -211,4 +211,28 @@ class GlassTests(unittest.TestCase):
             self.assertLess(tinted_sent['transparency'], clear_sent['transparency'])
             self.assertGreater(clear_sent['highlight'], tinted_sent['highlight'])
 
+    def test_morph_subrects_and_per_region_blend_radius_survive_option_merge(self):
+        # P0.3: Spotlight morph descriptors carry sub0..sub3 + a per-region
+        # blendRadius; the global options merge must not overwrite the latter.
+        import types
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'MACSHELL_PLASMA_CONFIG_DIR':tmp}):
+            c=glass.Controller(); c.preferences=glass.normalize({'renderer':'true-liquid-glass','profile':'ultra'}); c.available=True
+            sent={}
+            c.dbus=types.SimpleNamespace(UInt32=int,Dictionary=lambda data,signature:dict(data))
+            c.endpoint=types.SimpleNamespace(
+                RegisterSurface=lambda key,data,**kw:(sent.__setitem__(key,dict(data)) or True),
+                UnregisterSurface=lambda key,**kw:sent.pop(key,None),
+                Status=lambda **kw:{'available':True,'registered':len(sent),'activeRegions':list(sent),'reason':'ready'})
+            c.surfaces={'spot':{'id':'spot','radius':32,'width':656,'height':220,'blendRadius':28,
+                'subCount':2,'sub0X':8,'sub0Y':8,'sub0W':640,'sub0H':48,'sub0R':24,
+                'sub1X':0,'sub1Y':56,'sub1W':656,'sub1H':164,'sub1R':32}}
+            with patch('builtins.print'):
+                c.sync()
+            fields=sent['spot']
+            self.assertEqual(fields['blendRadius'],28)
+            self.assertEqual(fields['subCount'],2)
+            self.assertEqual((fields['sub0W'],fields['sub0H'],fields['sub0R']),(640,48,24))
+            self.assertEqual((fields['sub1Y'],fields['sub1H'],fields['sub1R']),(56,164,32))
+            self.assertEqual(fields['materialStyle'],1)
+
 if __name__=='__main__': unittest.main()
