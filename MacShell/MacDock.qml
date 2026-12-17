@@ -107,6 +107,14 @@ Scope {
     readonly property bool dockDark: darkMode
     readonly property string appearanceMode: PlasmaAppearance.mode
     property string dockStyle: "liquid"   // "blur" = Translucent, "liquid" = Apple Liquid Glass
+    property string glassVariant: "clear" // "clear" = Tahoe Clear Glass, "tinted" = higher-contrast Tinted Glass
+    Connections {
+        target: PlasmaVisuals
+        function onVariantChanged() {
+            var v = PlasmaVisuals.variant === "tinted" ? "tinted" : "clear";
+            if (root.glassVariant !== v) root.glassVariant = v;
+        }
+    }
     // Liquid Glass tuning (settings.json): rim = edge highlight, grain = noise, liquid = refraction depth
     property real glassRim: 0.45
     property real glassGrain: 0.03
@@ -1368,10 +1376,10 @@ Scope {
                     SRow {
                         t: pal
                         title: I18n.tr("Liquid Glass bar")
-                        subtitle: I18n.tr("Native blur behind the menu bar, using the actual windows below it")
+                        subtitle: I18n.tr("Off uses the borderless Tahoe menu bar; turn on for a full-width glass strip")
                         SSwitch {
                             t: pal
-                            checked: root.bar ? root.bar.barGlass : true
+                            checked: root.bar ? root.bar.barGlass : false
                             onToggled: v => { if (root.bar) root.bar.barGlass = v; }
                         }
                     }
@@ -1503,9 +1511,9 @@ Scope {
                         SSlider {
                             t: pal
                             from: 0; to: 0.6; stepSize: 0.01
-                            value: root.bar ? root.bar.barBgOpacity : 0.10
+                            value: root.bar ? root.bar.barBgOpacity : 0.0
                             leftLabel: I18n.tr("Hidden"); rightLabel: I18n.tr("Tinted")
-                            resetValue: 0.10
+                            resetValue: 0.0
                             onMoved: v => { if (root.bar) root.bar.barBgOpacity = v; }
                         }
                     }
@@ -2124,6 +2132,19 @@ Scope {
                             t: pal; model: ["Gaming", "Balanced", "Ultra"]; segWidth: 70
                             current: ["gaming", "balanced", "ultra"].indexOf(PlasmaVisuals.profile)
                             onPicked: i => PlasmaVisuals.setProfile(["gaming", "balanced", "ultra"][i])
+                        }
+                    }
+                    SRow {
+                        t: pal; title: I18n.tr("Glass appearance")
+                        subtitle: I18n.tr("Clear emphasizes live backdrop refraction and specular rims; Tinted raises surface fill for stronger contrast over busy wallpapers.")
+                        SSegmented {
+                            t: pal; model: ["Clear", "Tinted"]; segWidth: 84
+                            current: PlasmaVisuals.variant === "tinted" ? 1 : 0
+                            onPicked: i => {
+                                var v = i === 1 ? "tinted" : "clear";
+                                root.setLook("glassVariant", v);
+                                PlasmaVisuals.setVariant(v);
+                            }
                         }
                     }
                     SRow {
@@ -3784,7 +3805,7 @@ Scope {
         desktopIcons = false; desktopIconSize = 48;
         iconSize = 52; magnification = 1.7; magnificationEnabled = true;
         spacing = 6; margin = 6; cornerRadius = 18;
-        PlasmaAppearance.setMode("dark"); glassOpacity = 0.42; glassBlur = 5; glassLiquid = 1.0; dockStyle = "liquid"; accent = "#0a84ff"; fontFamily = "Open Runde";
+        PlasmaAppearance.setMode("dark"); glassOpacity = 0.42; glassVariant = "clear"; PlasmaVisuals.setVariant("clear"); glassBlur = 5; glassLiquid = 1.0; dockStyle = "liquid"; accent = "#0a84ff"; fontFamily = "Open Runde";
         iconTint = false; iconTintColor = "#0a84ff"; iconTintStrength = 1.0;
         hideMode = "smart"; hideDelay = 450; monitor = "";
         showTrash = true; showLabels = true; showIndicators = true; bounceOnLaunch = true; minimizeOnClick = true; showThumbs = true; windowCapture = true; glassLive = false;
@@ -3792,7 +3813,7 @@ Scope {
 
     // ── settings persistence (~/.config/macshell-plasma/dock/settings.json) ──
     readonly property string settingsSig: [dockEnabled, settingsEnabled, desktopIcons, desktopIconSize, iconSize, magnification, magnificationEnabled, spacing, margin,
-        cornerRadius, glassOpacity, glassBlur, glassLiquid, dockStyle, wallpaperPath, String(accent), fontFamily, hideMode, hideDelay, monitor,
+        cornerRadius, glassOpacity, glassVariant, glassBlur, glassLiquid, dockStyle, wallpaperPath, String(accent), fontFamily, hideMode, hideDelay, monitor,
         showTrash, showLabels, showIndicators, bounceOnLaunch, minimizeOnClick, showThumbs, windowCapture, glassLive, iconTint, iconTintColor, iconTintStrength].join("|")
     Loader { id: previewCapability; active: root.windowCapture; source: active ? "NativeWindowPreview.qml" : ""; visible: false }
     property bool settingsReady: false
@@ -3805,7 +3826,7 @@ Scope {
         var o = {
             dockEnabled: dockEnabled, settingsEnabled: settingsEnabled, desktopIcons: desktopIcons, desktopIconSize: desktopIconSize, iconSize: iconSize, magnification: magnification, magnificationEnabled: magnificationEnabled,
             spacing: spacing, margin: margin, cornerRadius: cornerRadius,
-            glassOpacity: glassOpacity, dockStyle: dockStyle, wallpaperPath: wallpaperPath, glassDebug: glassDebug,
+            glassOpacity: glassOpacity, glassVariant: glassVariant, dockStyle: dockStyle, wallpaperPath: wallpaperPath, glassDebug: glassDebug,
             glassRim: glassRim, glassGrain: glassGrain, glassLiquid: glassLiquid, glassBlur: glassBlur,
             accent: String(accent), fontFamily: fontFamily,
             hideMode: hideMode, hideDelay: hideDelay, monitor: monitor,
@@ -3819,7 +3840,7 @@ Scope {
     function applySettings(o) {
         if (!o || typeof o !== "object") return;
         var keys = ["dockEnabled", "settingsEnabled", "desktopIcons", "desktopIconSize", "iconSize", "magnification", "magnificationEnabled", "spacing", "margin", "cornerRadius",
-                    "glassOpacity", "dockStyle", "wallpaperPath", "glassDebug", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "accent", "fontFamily", "hideMode", "hideDelay", "monitor",
+                    "glassOpacity", "glassVariant", "dockStyle", "wallpaperPath", "glassDebug", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "accent", "fontFamily", "hideMode", "hideDelay", "monitor",
                     "showTrash", "showLabels", "showIndicators", "bounceOnLaunch", "minimizeOnClick", "showThumbs", "windowCapture", "glassLive", "iconTint", "iconTintColor", "iconTintStrength"];
         for (var i = 0; i < keys.length; i++) {
             if (o[keys[i]] === undefined) continue;
@@ -3834,6 +3855,9 @@ Scope {
         onLoaded: {
             try { root.applySettings(JSON.parse(text())); } catch (err) { }
             root.settingsReady = true;
+            if (root.glassVariant === "clear" || root.glassVariant === "tinted") {
+                if (PlasmaVisuals.variant !== root.glassVariant) PlasmaVisuals.setVariant(root.glassVariant);
+            }
             if (root.dockStyle === "liquid") root.startGlass();
         }
         onLoadFailed: root.settingsReady = true

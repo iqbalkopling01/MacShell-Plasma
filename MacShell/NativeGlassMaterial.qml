@@ -16,7 +16,7 @@ Item {
     readonly property real effectiveRadius: cornerR * Number(PlasmaVisuals.options.radius)
     readonly property real effectiveShadow: shadowAmount * Number(PlasmaVisuals.options.shadow) * 2
     readonly property real alpha: PlasmaVisuals.materialAlpha(dark, role, tint, advancedMaterial)
-    readonly property string paintKey: [width, height, effectiveRadius, dark, effectiveShadow, material.advancedMaterial, PlasmaVisuals.profile, PlasmaVisuals.gaming].join("|")
+    readonly property string paintKey: [width, height, effectiveRadius, dark, effectiveShadow, material.advancedMaterial, PlasmaVisuals.profile, PlasmaVisuals.variant, PlasmaVisuals.gaming].join("|")
     NativeGlassRegion { id: registeredRegion; target: material; explicitHost: material.windowHost; logicalRadius: material.effectiveRadius; enabled: material.registerRegion }
     Rectangle {
         anchors.fill: parent
@@ -52,10 +52,11 @@ Item {
             }
             // The compositor owns the advanced rim; keep only the exterior shadow locally.
             if (material.advancedMaterial) return;
+            var rimScale = PlasmaVisuals.variant === "tinted" ? 0.78 : 1.15;
             var g = ctx.createLinearGradient(p,p,p+w,p+h);
-            g.addColorStop(0,material.dark ? "rgba(255,255,255,0.29)" : "rgba(255,255,255,0.85)");
+            g.addColorStop(0,material.dark ? ("rgba(255,255,255," + Math.min(1, 0.29 * rimScale) + ")") : ("rgba(255,255,255," + Math.min(1, 0.85 * rimScale) + ")"));
             g.addColorStop(0.45,"rgba(255,255,255,0.05)");
-            g.addColorStop(1,material.dark ? "rgba(255,255,255,0.13)" : "rgba(255,255,255,0.48)");
+            g.addColorStop(1,material.dark ? ("rgba(255,255,255," + Math.min(1, 0.13 * rimScale) + ")") : ("rgba(255,255,255," + Math.min(1, 0.48 * rimScale) + ")"));
             outline(0.5);ctx.lineWidth=1;ctx.strokeStyle=g;ctx.stroke();
             if (!PlasmaVisuals.reducedMotion) {
                 var s=ctx.createLinearGradient(0,p,0,p+h);

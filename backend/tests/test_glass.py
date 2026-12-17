@@ -183,4 +183,32 @@ class GlassTests(unittest.TestCase):
             self.assertEqual(sent['cc']['materialStyle'],1)
             self.assertTrue(sent['cc']['largeSurface'])
 
+    def test_clear_vs_tinted_glass_variant_modulates_surface_uniforms(self):
+        import types
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'MACSHELL_PLASMA_CONFIG_DIR':tmp}):
+            clear_pref = glass.normalize({'renderer':'true-liquid-glass','profile':'ultra','variant':'clear'})
+            tinted_pref = glass.normalize({'variant':'tinted'}, clear_pref)
+            self.assertEqual(clear_pref['variant'], 'clear')
+            self.assertEqual(tinted_pref['variant'], 'tinted')
+            # Raw slider options stay untouched
+            self.assertEqual(clear_pref['options']['tint'], tinted_pref['options']['tint'])
+
+            c = glass.Controller(); c.available = True
+            c.dbus = types.SimpleNamespace(UInt32=int, Dictionary=lambda data,signature:dict(data))
+            sent = {}
+            c.endpoint = types.SimpleNamespace(
+                RegisterSurface=lambda key,data,**kw: (sent.__setitem__(key, dict(data)) or True),
+                UnregisterSurface=lambda key,**kw: sent.pop(key, None),
+                Status=lambda **kw: {'available':True,'registered':len(sent),'activeRegions':list(sent),'reason':'ready'},
+            )
+            c.surfaces = {'dock': {'id':'dock','radius':22,'width':460,'height':80}}
+            with patch('builtins.print'):
+                c.preferences = clear_pref; c.sync()
+                clear_sent = dict(sent['dock'])
+                c.preferences = tinted_pref; c.sync()
+                tinted_sent = dict(sent['dock'])
+            self.assertGreater(tinted_sent['tint'], clear_sent['tint'])
+            self.assertLess(tinted_sent['transparency'], clear_sent['transparency'])
+            self.assertGreater(clear_sent['highlight'], tinted_sent['highlight'])
+
 if __name__=='__main__': unittest.main()

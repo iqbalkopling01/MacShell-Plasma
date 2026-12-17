@@ -951,6 +951,14 @@ def temperature(value: str) -> int:
     return number
 
 
+def osd_policy(args) -> dict:
+    integ_dir = str(Path(__file__).resolve().parent)
+    if integ_dir not in sys.path:
+        sys.path.insert(0, integ_dir)
+    import osd_policy as osd_mod
+    return osd_mod.apply(args.mode)
+
+
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description=__doc__)
     sub = result.add_subparsers(dest="action", required=True)
@@ -1021,6 +1029,9 @@ def parser() -> argparse.ArgumentParser:
     csd_parser = sub.add_parser("csd-sync", help="Re-apply GTK3/GTK4 traffic-light theme and CSS in KDE sessions")
     csd_parser.add_argument("--auto-enable", action="store_true")
     csd_parser.set_defaults(handler=csd_sync)
+    osd_parser = sub.add_parser("osd-policy", help="Manage reversible KDE Plasma built-in OSD suppression")
+    osd_parser.add_argument("mode", choices=("enable", "restore", "status"))
+    osd_parser.set_defaults(handler=osd_policy)
     sub.add_parser("notifications").set_defaults(handler=notifications, section="notifications")
     return result
 

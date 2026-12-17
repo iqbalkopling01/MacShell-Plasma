@@ -116,11 +116,17 @@ Scope {
     property real glassOpacity: 0.42
     property string barStyle: "liquid"        // "liquid" = Apple Liquid Glass popovers, "blur" = flat translucent
     property string glassRendererMode: "balanced" // persisted in settings.json: "balanced", "advanced", "true-liquid-glass"
+    property string glassVariant: "clear"         // persisted in settings.json: "clear" vs "tinted"
     onGlassRendererModeChanged: {
         if (!settingsReady) return;
         if (["balanced", "advanced", "true-liquid-glass"].indexOf(glassRendererMode) < 0) return;
         var target = glassRendererMode === "balanced" ? "native" : glassRendererMode;
         if (PlasmaVisuals.renderer !== target) PlasmaVisuals.setRenderer(glassRendererMode);
+    }
+    onGlassVariantChanged: {
+        if (!settingsReady) return;
+        if (["clear", "tinted"].indexOf(glassVariant) < 0) return;
+        if (PlasmaVisuals.variant !== glassVariant) PlasmaVisuals.setVariant(glassVariant);
     }
     Connections {
         target: PlasmaVisuals
@@ -128,6 +134,10 @@ Scope {
             var mapped = PlasmaVisuals.renderer === "true-liquid-glass" ? "true-liquid-glass"
                        : PlasmaVisuals.renderer === "advanced" ? "advanced" : "balanced";
             if (root.glassRendererMode !== mapped) root.glassRendererMode = mapped;
+        }
+        function onVariantChanged() {
+            var nextVariant = PlasmaVisuals.variant === "tinted" ? "tinted" : "clear";
+            if (root.glassVariant !== nextVariant) root.glassVariant = nextVariant;
         }
     }
     property real glassRim: 0.45
@@ -232,8 +242,9 @@ Scope {
     property bool gamingAutoActive: false
     readonly property bool gaming: gamingMode || gamingAutoActive
     property bool ccMigGame: false            // one-time: add the Game Mode tile to an existing Control Center layout
-    property bool barGlass: true              // the bar strip itself is Liquid Glass (needs barStyle "liquid")
-    property real barBgOpacity: 0.10          // opacity of the separate menu-bar background
+    property bool tahoeBarMig: false          // one-time: migrate untouched 0.2.0 Menu Bar to Borderless Tahoe default
+    property bool barGlass: false             // Tahoe borderless default; optional Liquid Glass bar strip in Settings
+    property real barBgOpacity: 0.0           // Tahoe borderless default; optional tinted bar background in Settings
     property bool glassRealtime: false        // live-capture every window all the time; off by default now that popovers refract a screen snapshot       // keep every window capture live all the time (no wallpaper-first delay when a popover opens)
     // Animated wallpaper inside the Liquid Glass (bar, Dock, widgets, Settings): OFF by default. Off = no video decoder exists at all and the
     // low-resolution copy (see glassVideo) so it stays cheap.
@@ -298,7 +309,7 @@ Scope {
     property bool folderSearchLoading: false
 
     readonly property var settingKeys: ["barEnabled", "accent", "fontFamily", "barHeight", "uiScaleAuto", "uiScaleManual", "glassOpacity",
-        "barStyle", "barGlass", "glassRendererMode", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
+        "barStyle", "barGlass", "glassRendererMode", "glassVariant", "tahoeBarMig", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
         "showSeconds", "showBatteryPercent", "showTray", "showSearch",
         "spotlightEnabled", "reduceMotion", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "terminal", "launcher",
         "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "emojiRecent", "screenshotDir", "screenshotDesktop", "screenshotSave", "screenshotClipboard", "screenshotNotify", "nightTemp", "ccControls", "ccPos", "ccSizes", "ccMigRec", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
@@ -801,7 +812,15 @@ Scope {
                 ctx.beginPath(); ctx.moveTo(6, 2.6); ctx.quadraticCurveTo(7.2, 4, 6, 5.4); ctx.stroke();
                 ctx.beginPath(); ctx.moveTo(9.4, 2.6); ctx.quadraticCurveTo(10.6, 4, 9.4, 5.4); ctx.stroke();
             } else if (k === "speaker") {
-                speaker(level, false);
+                speaker(level, flag);
+            } else if (k === "kbdlight") {
+                line(2.2, 13.8, 15.8, 13.8);
+                rrect(4.6, 10.6, 8.8, 2.0, 0.9); ctx.fill();
+                line(9, 3.2, 9, 6.6);
+                line(4.2, 5.2, 6.2, 7.6);
+                line(13.8, 5.2, 11.8, 7.6);
+                line(2.2, 9.0, 4.4, 9.5);
+                line(15.8, 9.0, 13.6, 9.5);
             } else if (k === "record") {
                 circ(9, 9, 7); ctx.stroke();
                 circ(9, 9, 3.7); ctx.fill();
@@ -2085,14 +2104,49 @@ Scope {
     property bool osdVisible: false
     property string osdKind: "volume"
     property real osdValue: 0
+    property bool osdMuted: false
+    property string osdProfile: ""
     // The OSD is for hardware keys only: changes made from this shell (Control Center, volume popover, bar scroll,
     // device switching) open a short quiet window for their kind, during which the resulting change is not shown.
     property real osdQuietVolUntil: 0
     property real osdQuietBrightUntil: 0
+    property real osdQuietMicUntil: 0
     function osdQuiet(kind, ms) {
         var t = Date.now() + ms;
         if (kind === "brightness") osdQuietBrightUntil = Math.max(osdQuietBrightUntil, t);
+        else if (kind === "mic") osdQuietMicUntil = Math.max(osdQuietMicUntil, t);
         else osdQuietVolUntil = Math.max(osdQuietVolUntil, t);
+    }
+    function osdColorsForMode(dark, muted, profile) {
+        var isDark = dark === true;
+        var active = isDark ? "#F5F7FA" : "#1C1D22";
+        if (muted) active = isDark ? "#FF453A" : "#D70015";
+        else if (profile === "power-saver") active = isDark ? "#FF9F0A" : "#C93400";
+        else if (profile === "performance") active = isDark ? "#0A84FF" : "#0066CC";
+        else if (profile === "balanced") active = isDark ? "#30D158" : "#248A3D";
+        return {
+            fg: isDark ? "#F5F7FA" : "#1C1D22",
+            sub: isDark ? Qt.rgba(0.96, 0.97, 0.98, 0.74) : Qt.rgba(0.11, 0.11, 0.13, 0.68),
+            active: active,
+            track: isDark ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(0.10, 0.11, 0.14, 0.18)
+        };
+    }
+    function osdTitleForEvent(kind, muted, profile) {
+        if (kind === "mic") return muted ? I18n.tr("Microphone Off") : I18n.tr("Microphone");
+        if (kind === "kbd_brightness") return I18n.tr("Keyboard");
+        if (kind === "powerprofile") return I18n.tr("Power Mode");
+        if (kind === "brightness") return I18n.tr("Brightness");
+        return muted ? I18n.tr("Muted") : I18n.tr("Volume");
+    }
+    function osdValueLabelForEvent(kind, value, muted, profile) {
+        if (kind === "powerprofile") {
+            if (profile === "power-saver") return I18n.tr("Low Power");
+            if (profile === "performance") return I18n.tr("High Performance");
+            return I18n.tr("Balanced");
+        }
+        if (muted) return kind === "mic" ? I18n.tr("Off") : I18n.tr("Muted");
+        var pct = Math.round(Math.max(0, Math.min(1, Number(value) || 0)) * 100);
+        return pct + "%";
     }
     // ── UI sounds (synthesized macOS-style set in ~/.local/share/sounds/macshell, see macshell-make-sounds.py) ──
     readonly property string soundDir: decodeURIComponent(String(Qt.resolvedUrl("assets/sounds")).replace(/^file:\/\//, ""))
@@ -2105,28 +2159,59 @@ Scope {
         Quickshell.execDetached(["pw-play", "--volume=" + (vol === undefined ? 0.8 : vol), soundDir + "/" + name + ".wav"]);
     }
     onChargingChanged: if (charging && osdReady) playSound("charge")
-    function showOsd(kind, value) {
+    function showOsd(kind, value, isMuted, profileId) {
         if (!osdReady) return;
-        if (Date.now() < (kind === "brightness" ? osdQuietBrightUntil : osdQuietVolUntil)) return;
-        if (kind === "volume") playSound("pop", 0.55 + 0.45 * Math.max(0, Math.min(1, value)));
+        var quietUntil = kind === "brightness" ? osdQuietBrightUntil
+                       : kind === "mic" ? osdQuietMicUntil
+                       : (kind === "volume" ? osdQuietVolUntil : 0);
+        if (Date.now() < quietUntil) return;
+        var clamped = Math.max(0, Math.min(1, Number(value) || 0));
+        if (kind === "volume" && !isMuted) playSound("pop", 0.55 + 0.45 * clamped);
         osdKind = kind;
-        osdValue = Math.max(0, Math.min(1, value));
+        osdValue = clamped;
+        osdMuted = isMuted === true;
+        osdProfile = String(profileId || "");
         osdVisible = true;
         osdTimer.restart();
     }
-    onVolumeChanged: showOsd("volume", muted ? 0 : volume)
-    onMutedChanged: showOsd("volume", muted ? 0 : volume)
-    Timer { id: osdTimer; interval: 1500; onTriggered: root.osdVisible = false }
+    onVolumeChanged: showOsd("volume", muted ? 0 : volume, muted, "")
+    onMutedChanged: showOsd("volume", muted ? 0 : volume, muted, "")
+    Timer { id: osdTimer; interval: 1650; onTriggered: root.osdVisible = false }
     Timer { interval: 1200; running: true; repeat: false; onTriggered: root.osdReady = true }
     function setVolume(v) { osdQuiet("volume", 600); if (sink && sink.audio) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1, v)); } }
     function toggleMute() { osdQuiet("volume", 600); if (sink && sink.audio) sink.audio.muted = !sink.audio.muted; }
     readonly property var micSource: Pipewire.defaultAudioSource
     PwObjectTracker { objects: [root.micSource] }
     readonly property bool micMuted: (micSource && micSource.audio) ? micSource.audio.muted : true
-    function toggleMicMute() { if (micSource && micSource.audio) micSource.audio.muted = !micSource.audio.muted; }
+    onMicMutedChanged: showOsd("mic", micMuted ? 0 : micVolume, micMuted, "")
+    function toggleMicMute() { osdQuiet("mic", 600); if (micSource && micSource.audio) micSource.audio.muted = !micSource.audio.muted; }
     readonly property real volLevel: muted || volume <= 0.001 ? 0 : (volume < 0.34 ? 1 : (volume < 0.67 ? 2 : 3))
     readonly property real micVolume: (micSource && micSource.audio) ? micSource.audio.volume : 0
-    function setMicVolume(v) { if (micSource && micSource.audio) { micSource.audio.muted = false; micSource.audio.volume = Math.max(0, Math.min(1, v)); } }
+    function setMicVolume(v) { osdQuiet("mic", 600); if (micSource && micSource.audio) { micSource.audio.muted = false; micSource.audio.volume = Math.max(0, Math.min(1, v)); } }
+    Connections {
+        target: PlasmaBackend
+        function onOsdEventChanged() {
+            var ev = PlasmaBackend.osdEvent;
+            if (!ev || !ev.kind) return;
+            var k = String(ev.kind);
+            var val = Number(ev.value);
+            if (isNaN(val)) val = 0;
+            var isMuted = ev.muted === true;
+            var prof = String(ev.profile || "");
+            if (k === "powerprofile") {
+                if (prof !== "") root.powerProfile = prof;
+                root.showOsd("powerprofile", prof === "power-saver" ? 0.34 : (prof === "performance" ? 1.0 : 0.67), false, prof || "balanced");
+            } else if (k === "kbd_brightness") {
+                root.showOsd("kbd_brightness", val, isMuted || val <= 0.001, "");
+            } else if (k === "mic") {
+                root.showOsd("mic", isMuted ? 0 : (val > 0 ? val : root.micVolume), isMuted, "");
+            } else if (k === "brightness") {
+                root.showOsd("brightness", val, false, "");
+            } else if (k === "volume") {
+                root.showOsd("volume", isMuted ? 0 : val, isMuted, "");
+            }
+        }
+    }
 
     // Device lists come straight from the PipeWire graph, so plugging in headphones / a headset updates the picker at once.
     PwObjectTracker { objects: Pipewire.nodes.values }
@@ -2284,6 +2369,7 @@ Scope {
     readonly property string batHealthLabel: formatBatteryHealth(bat, laptopBattery)
 
     property string powerProfile: ""
+    property string powerProfilePendingMode: "state"
     property bool powerProfileAvailable: false
     property bool powerProfileBusy: false
     property string powerProfileError: ""
@@ -2296,6 +2382,7 @@ Scope {
     function requestPowerProfile(mode) {
         if (batProfileProc.running) return;
         root.powerProfileBusy = true;
+        root.powerProfilePendingMode = mode;
         batProfileProc.output = "";
         batProfileProc.command = [PlasmaBackend.serviceExecutable, "powerprofile", mode];
         batProfileProc.running = true;
@@ -2306,11 +2393,17 @@ Scope {
         stdout: StdioCollector { onStreamFinished: batProfileProc.output = text }
         onExited: (code, status) => {
             root.powerProfileBusy = false;
+            var prev = root.powerProfile;
+            var requestedMode = root.powerProfilePendingMode;
             try {
                 var result = JSON.parse(batProfileProc.output);
                 root.powerProfileAvailable = result.available === true;
-                root.powerProfile = result.available === true ? (result.profile || "") : "";
+                var nextProf = result.available === true ? (result.profile || "") : "";
+                root.powerProfile = nextProf;
                 root.powerProfileError = result.ok === true ? "" : (result.available === true ? I18n.tr("Could not activate requested mode") : I18n.tr("Power profile daemon unavailable"));
+                if (result.ok === true && requestedMode !== "state" && nextProf !== "" && nextProf !== prev) {
+                    root.showOsd("powerprofile", nextProf === "power-saver" ? 0.34 : (nextProf === "performance" ? 1.0 : 0.67), false, nextProf);
+                }
             } catch (e) {
                 root.powerProfileAvailable = false;
                 root.powerProfile = "";
@@ -2712,18 +2805,22 @@ Scope {
         var v = Math.max(0, Math.min(1, Math.round((sink.audio.volume + d) * 100) / 100));
         if (d > 0) sink.audio.muted = false;
         sink.audio.volume = v;
-        showOsd("volume", sink.audio.muted ? 0 : v);
+        showOsd("volume", sink.audio.muted ? 0 : v, sink.audio.muted, "");
     }
     function hwMute() {
         if (!sink || !sink.audio) return;
         sink.audio.muted = !sink.audio.muted;
-        showOsd("volume", sink.audio.muted ? 0 : sink.audio.volume);
+        showOsd("volume", sink.audio.muted ? 0 : sink.audio.volume, sink.audio.muted, "");
     }
-    function hwMicMute() { if (micSource && micSource.audio) micSource.audio.muted = !micSource.audio.muted; }
+    function hwMicMute() {
+        if (!micSource || !micSource.audio) return;
+        micSource.audio.muted = !micSource.audio.muted;
+        showOsd("mic", micSource.audio.muted ? 0 : micSource.audio.volume, micSource.audio.muted, "");
+    }
     function hwBrightness(d) {
         brightness = Math.max(0.01, Math.min(1, Math.round((brightness + d) * 100) / 100));
         brightApply.restart();
-        showOsd("brightness", brightness);
+        showOsd("brightness", brightness, false, "");
     }
     Timer { interval: root.brightMode === "bl" ? 850 : 10000; repeat: true; running: root.brightMode !== "ddc"; onTriggered: root.refreshBrightness() }
     // ═════════════ KEYBOARD LAYOUT ═════════════
@@ -3810,8 +3907,8 @@ Scope {
     }
     function resetSettings() {
         barEnabled = true;
-        PlasmaAppearance.setMode("dark"); accent = "#0a84ff"; fontFamily = "Open Runde"; glassOpacity = 0.42; glassBlur = 5; barBgOpacity = 0.10; glassRealtime = false; liveWallGlass = false;
-        barStyle = "liquid"; barGlass = true; use24h = true; showDate = true; showSeconds = false; showBatteryPercent = true;
+        PlasmaAppearance.setMode("dark"); accent = "#0a84ff"; fontFamily = "Open Runde"; glassOpacity = 0.42; glassBlur = 5; barBgOpacity = 0.0; glassRealtime = false; liveWallGlass = false;
+        barStyle = "liquid"; barGlass = false; glassVariant = "clear"; PlasmaVisuals.setVariant("clear"); use24h = true; showDate = true; showSeconds = false; showBatteryPercent = true;
         showTray = true; showSearch = true;
         spotlightEnabled = true; ccEnabled = true; notificationsEnabled = false; clockAppEnabled = true; ccStyle = "tiles";
         barLogoMode = "emblem"; barCustomLogoPath = "";
@@ -3829,7 +3926,7 @@ Scope {
         onLoaded: {
             try {
                 var o = JSON.parse(text());
-                root.applySettings(o, ["accent", "fontFamily", "glassOpacity", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "wallpaperPath"]);
+                root.applySettings(o, ["accent", "fontFamily", "glassOpacity", "glassVariant", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "wallpaperPath"]);
                 if (o.dockStyle !== undefined) root.barStyle = (o.dockStyle === "liquid") ? "liquid" : "blur";
             } catch (err) { }
             store.path = root.configDir + "/settings.json";
@@ -3852,13 +3949,23 @@ Scope {
                 var cl = root.ccControls.slice();
                 if (cl.indexOf("record") < 0) { var fi = cl.indexOf("focus"); cl.splice(fi >= 0 ? fi + 1 : cl.length, 0, "record"); root.ccControls = cl; }
             }
+            if (!root.tahoeBarMig) {
+                root.tahoeBarMig = true;
+                if (root.barGlass === true && Math.abs(root.barBgOpacity - 0.10) < 0.001) {
+                    root.barGlass = false;
+                    root.barBgOpacity = 0.0;
+                }
+            }
             root.settingsReady = true;
             if (root.glassRendererMode === "advanced" || root.glassRendererMode === "true-liquid-glass") {
                 if (PlasmaVisuals.renderer !== root.glassRendererMode) PlasmaVisuals.setRenderer(root.glassRendererMode);
             }
+            if (root.glassVariant === "clear" || root.glassVariant === "tinted") {
+                if (PlasmaVisuals.variant !== root.glassVariant) PlasmaVisuals.setVariant(root.glassVariant);
+            }
             if (root.barStyle === "liquid") root.startGlass();
         }
-        onLoadFailed: { root.ccMigRec = true; root.settingsReady = true; if (root.barStyle === "liquid") root.startGlass(); }
+        onLoadFailed: { root.ccMigRec = true; root.tahoeBarMig = true; root.settingsReady = true; if (root.barStyle === "liquid") root.startGlass(); }
     }
 
     // ═════════════ LIQUID GLASS BACKEND (same pipeline as macdock) ═════════════
@@ -5131,7 +5238,7 @@ Scope {
                 // Feather: when the bar is completely clear (no glass, no fill) a soft, small fade just behind it keeps the text readable.
                 Rectangle {
                     id: barFeather
-                    readonly property bool wanted: root.barEnabled && !(root.barGlass && root.liquidActive) && root.barBgOpacity <= 0.001
+                    readonly property bool wanted: root.barEnabled && !root.barGlass && root.barBgOpacity <= 0.001
                     visible: opacity > 0.01
                     opacity: wanted ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: PlasmaVisuals.motion(200) } }
@@ -9164,7 +9271,9 @@ Scope {
             readonly property bool shown: ui.toastScreen && (root.osdVisible || levelOsd.opacity > 0)
             visible: shown
             onShownChanged: root.popCount += (shown ? 1 : -1)     // keeps the window-geometry poller running while it is up
-            anchors { left: true; right: true; top: true; bottom: true }
+            anchors { right: true; top: true }
+            implicitWidth: 320
+            implicitHeight: root.barH + 112
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             mask: Region { }                                       // never takes input: clicks go straight through
@@ -9177,78 +9286,124 @@ Scope {
                 id: osdRoot
                 anchors.fill: parent
 
-                Loader {
-                    id: osdBackdrop
-                    active: root.liquidActive
-                    sourceComponent: backdropComp
-                    onLoaded: { item.hostShown = Qt.binding(function () { return osdWin.visible; });
-                                item.region = Qt.binding(function () { return Qt.rect(levelOsd.x - 96, levelOsd.y - 96, levelOsd.width + 192, levelOsd.height + 192); }); }
-                }
-
                 Item {
                     id: levelOsd
                     z: 1000
-                    width: 256; height: 67
+                    width: 268; height: 68
                     x: osdRoot.width - width - 22
                     y: root.barH + 14
+                    readonly property var osdColors: root.osdColorsForMode(root.panelDarkMode, root.osdMuted, root.osdProfile)
+                    readonly property string osdGlyphKind: root.osdKind === "brightness" ? "sun"
+                                                         : root.osdKind === "mic" ? "mic"
+                                                         : root.osdKind === "kbd_brightness" ? "kbdlight"
+                                                         : root.osdKind === "powerprofile" ? (root.osdProfile === "power-saver" ? "moon" : (root.osdProfile === "performance" ? "bolt" : "sun"))
+                                                         : "speaker"
+                    readonly property int osdGlyphLevel: root.osdKind === "volume"
+                                                       ? (root.osdMuted || root.osdValue <= 0.001 ? 0 : (root.osdValue < 0.34 ? 1 : (root.osdValue < 0.67 ? 2 : 3)))
+                                                       : 3
                     visible: ui.toastScreen && opacity > 0
                     opacity: root.osdVisible ? 1 : 0
                     scale: root.osdVisible ? 1 : 0.94
                     transformOrigin: Item.TopRight
                     Behavior on opacity { NumberAnimation { duration: PlasmaVisuals.motion(160) } }
-                    Behavior on scale { NumberAnimation { duration: PlasmaVisuals.motion(200) ; easing.type: Easing.OutCubic } }
-                    LGlass {
+                    Behavior on scale { NumberAnimation { duration: PlasmaVisuals.motion(200); easing.type: Easing.OutCubic } }
+
+                    NativeGlassMaterial {
                         anchors.fill: parent
-                        backdrop: osdBackdrop.item
-                        shaderUrl: root.glassShaderUrl
-                        liquid: root.liquidActive
-                        dark: root.effDark
-                        bx: levelOsd.x; by: levelOsd.y
-                        cornerR: height / 2
+                        windowHost: osdWin
+                        cornerR: levelOsd.height / 2
+                        dark: root.panelDarkMode
                         tint: root.glassOpacity
-                        thickness: 22
-                        strength: 0.8 * root.glassLiquid
-                        rim: root.glassRim
-                        grain: root.glassGrain
-                        blur: root.glassBlur
-                        debug: root.glassDebug
-                        onShaderError: root.glassState = "failed"
-                        rimTint: 1
-                        ringW: 1.4
-                        shadowAmt: 0        // no outer drop shadow
-                        flatInner: 1        // no darker inner edge shading
+                        role: "panel"
+                        shadowAmount: 0.45
                     }
                     MenuBorder {
                         z: 2
                         anchors.fill: parent
-                        cornerR: height / 2
-                        dark: root.effDark
+                        cornerR: levelOsd.height / 2
+                        dark: root.panelDarkMode
                         tint: root.menuBorderColor
-                        outline: false      // no dark hairline around the capsule
+                        outline: false
                     }
-                    Glyph {
-                        x: 20; anchors.verticalCenter: parent.verticalCenter
-                        width: 24; height: 24
-                        kind: root.osdKind === "brightness" ? "sun" : "speaker"
-                        level: root.osdKind === "brightness" ? 3 : (root.osdValue < 0.34 ? 1 : (root.osdValue < 0.67 ? 2 : 3))
-                        color: "white"
+
+                    Rectangle {
+                        x: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 34; height: 34; radius: 17
+                        color: root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.07)
+                        Glyph {
+                            anchors.centerIn: parent
+                            width: 20; height: 20
+                            kind: levelOsd.osdGlyphKind
+                            level: levelOsd.osdGlyphLevel
+                            flag: root.osdMuted
+                            color: root.osdMuted || root.osdKind === "powerprofile" ? levelOsd.osdColors.active : levelOsd.osdColors.fg
+                        }
                     }
-                    // segmented level bar: bright segments are filled, the rest are dim
+
+                    Item {
+                        id: osdLabelRow
+                        x: 60; y: 15
+                        width: levelOsd.width - 60 - 22
+                        height: 18
+                        Text {
+                            anchors.left: parent.left
+                            anchors.right: osdValText.left
+                            anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideRight
+                            text: root.osdTitleForEvent(root.osdKind, root.osdMuted, root.osdProfile)
+                            color: levelOsd.osdColors.fg
+                            font.family: root.fontForWeight(Font.DemiBold, pal.fam)
+                            font.weight: Font.DemiBold
+                            font.pixelSize: 12
+                        }
+                        Text {
+                            id: osdValText
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.osdValueLabelForEvent(root.osdKind, root.osdValue, root.osdMuted, root.osdProfile)
+                            color: root.osdMuted || root.osdKind === "powerprofile" ? levelOsd.osdColors.active : levelOsd.osdColors.sub
+                            font.family: root.fontForWeight(Font.DemiBold, pal.fam)
+                            font.weight: Font.DemiBold
+                            font.pixelSize: 12
+                        }
+                    }
+
                     Row {
                         id: osdBar
-                        x: 62; anchors.verticalCenter: parent.verticalCenter
+                        visible: root.osdKind !== "powerprofile"
+                        x: 60; y: 42
                         readonly property int n: 22
-                        readonly property real segW: (levelOsd.width - 62 - 24 - (n - 1) * 3) / n
+                        readonly property real segW: (levelOsd.width - 60 - 22 - (n - 1) * 3) / n
                         spacing: 3
                         Repeater {
                             model: osdBar.n
                             Rectangle {
                                 required property int index
-                                width: osdBar.segW; height: 4; radius: 2
-                                color: "white"
-                                // partial last segment fades proportionally
-                                opacity: Math.max(0.28, Math.min(1, root.osdValue * osdBar.n - index) * 0.95)
+                                readonly property real fillAmt: root.osdMuted ? 0 : Math.max(0, Math.min(1, root.osdValue * osdBar.n - index))
+                                width: osdBar.segW; height: 5; radius: 2
+                                color: fillAmt > 0.05 ? levelOsd.osdColors.active : levelOsd.osdColors.track
+                                opacity: fillAmt > 0.05 ? (0.35 + 0.65 * fillAmt) : 1.0
                                 Behavior on opacity { NumberAnimation { duration: PlasmaVisuals.motion(90) } }
+                            }
+                        }
+                    }
+
+                    Row {
+                        id: osdPowerSegments
+                        visible: root.osdKind === "powerprofile"
+                        x: 60; y: 42
+                        spacing: 6
+                        readonly property real pillW: (levelOsd.width - 60 - 22 - 12) / 3
+                        Repeater {
+                            model: ["power-saver", "balanced", "performance"]
+                            Rectangle {
+                                required property string modelData
+                                readonly property bool activeSeg: (root.osdProfile || "balanced") === modelData
+                                width: osdPowerSegments.pillW; height: 5; radius: 2
+                                color: activeSeg ? levelOsd.osdColors.active : levelOsd.osdColors.track
+                                Behavior on color { ColorAnimation { duration: PlasmaVisuals.motion(120) } }
                             }
                         }
                     }
