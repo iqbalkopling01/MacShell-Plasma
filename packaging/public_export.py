@@ -58,7 +58,7 @@ def selected(source: Path) -> list[Path]:
         # Only synthetic, independently reviewed reports can live here. Raw
         # validation/ and experiment evidence are never automatically included.
         allowed_effect = relative.parts[:2] == ('effects', 'macshell-refraction') and len(relative.parts) == 3 and path.name in {'CMakeLists.txt', 'refraction.cpp', 'metadata.json', 'LICENSE', 'README.md', 'BUILD.json', 'VALIDATION.json'}
-        allowed_report = relative.parts[:2] == ('docs', 'public-validation') and path.suffix in {'.md', '.json'}
+        allowed_report = (relative.parts[:2] == ('docs', 'public-validation') and path.suffix in {'.md', '.json'}) or relative.parts == ('docs', 'ROADMAP-0.3.0.md')
         if allowed_root or allowed_tree or allowed_effect or allowed_report:
             result.append(relative)
     return result
