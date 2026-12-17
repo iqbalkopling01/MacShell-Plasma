@@ -1,0 +1,124 @@
+{
+  "scope": "Private KDE Wayland compositor, real private Plasma and genuine MacShell packaging launcher, immutable actual source, synthetic Qt application content. No main-session acceptance claim.",
+  "results": [
+    {
+      "test": "Native Meta opens Spotlight with autofocus",
+      "status": "PASS"
+    },
+    {
+      "test": "Spotlight native search typing and arrows",
+      "status": "PASS"
+    },
+    {
+      "test": "Spotlight native results rendered",
+      "status": "PASS"
+    },
+    {
+      "test": "Escape closes Spotlight and restores previous native window",
+      "status": "PASS"
+    },
+    {
+      "test": "Native Meta+Space toggles Spotlight",
+      "status": "PASS"
+    },
+    {
+      "test": "Enter activates native application result",
+      "status": "PASS"
+    },
+    {
+      "test": "Native Alt+Tab cycles owned application fixtures",
+      "status": "PASS"
+    },
+    {
+      "test": "Actual Dock Apps pointer opens Launchpad with autofocus",
+      "status": "PASS"
+    },
+    {
+      "test": "Launchpad typing and arrow navigation",
+      "status": "PASS"
+    },
+    {
+      "test": "Launchpad rendered",
+      "status": "PASS"
+    },
+    {
+      "test": "Launchpad Escape closes and restores native focus",
+      "status": "PASS"
+    },
+    {
+      "test": "Launchpad Enter launches native desktop entry",
+      "status": "PASS"
+    },
+    {
+      "test": "Actual pointer drag reorders pinned fixture",
+      "status": "PASS"
+    },
+    {
+      "test": "Native Print shortcut opens genuine Spectacle with private process owner verified",
+      "status": "PASS"
+    },
+    {
+      "test": "Meta+V native Klipper popup",
+      "status": "BLOCKED",
+      "reason": "Private Plasma has no Klipper provider or Meta+V action after default panel removal; no substitute provider used."
+    },
+    {
+      "test": "Settings Appearance and About visual review; fake AppleCare coverage card absent",
+      "status": "PASS"
+    },
+    {
+      "test": "Actual pointer edits bar height, Dock size and hide mode, persists across fresh private Plasma and genuine launcher restart",
+      "status": "PASS",
+      "values": {
+        "barHeight": 36,
+        "iconSize": 64,
+        "hideMode": "never"
+      }
+    },
+    {
+      "test": "About release version label",
+      "status": "PARTIAL",
+      "finding": "Displayed Plasma port 0.1; reported to release owner for correction."
+    }
+  ],
+  "cleanup": {
+    "harnessExit": 0,
+    "privateKWinExited": true,
+    "privatePlasmaExited": true,
+    "remainingPrivateProcesses": 0
+  },
+  "sourceSha256": {
+    "MacShell/MacDock.qml": "13c667a58a341993242142c60ce5dbe7dd7cc5e4b0c9465bbc185e4afe24511c",
+    "MacShell/MacBar.qml": "fda6a5b21eaf6d130176bdc777fc348a8a3281e4ec4bb7c776533ca0ff2e8d73",
+    "MacShell/Plasma/NativeRunner.qml": "4b51167d904775d16532fd4860a9330237adb70652b6ff501b4386ec34b4cd78",
+    "MacShell/Plasma/PlasmaBackend.qml": "cb55c9b2ca6c65ad9e1b61d3d2df77311dd3f980c5c16aaffff0605a59662901",
+    "backend/macshell-plasma-bridge": "6114f28cc4dcbb54a805f49e292ae39981af8f2f2aba1195626d685a5681e15f",
+    "packaging/macshell_plasma.py": "17e095a795c67b4c1e6ff7d704f37dd42805d9036628ada9f5f76b260e2b910a",
+    "integrations/plasma_shortcuts.py": "9333fb673e19bd6b3531b03a28c210a8a3964ac75910963997b8745f729214f0",
+    "validation/nested-0143.py": "3b8379d943e689af975875feb11b73f69e57fea55ae44ff9ddb9fccbd99236ee",
+    "validation/native-input.c": "af8e75af04364418e1a9e0245ae43da8cff4b02b890a82181707d34d4bafc067",
+    "validation/spotlight-ui-020-check.py": "9c133984fb8cf7230c2ea82069e96b25f74a7e90ea2c117a2c35c9bbf37908fc"
+  },
+  "evidence": {
+    "nativeUi": "validation/launcher-ui-020/shortcuts-results.json",
+    "shortcutOwners": "validation/launcher-ui-020/native-shortcut-owners.json",
+    "settings": "validation/launcher-ui-020/settings-results.json",
+    "images": [
+      "validation/launcher-ui-020/spotlight-native-020.png",
+      "validation/launcher-ui-020/launchpad-native-020.png",
+      "validation/launcher-ui-020/settings-appearance.png",
+      "validation/launcher-ui-020/settings-about.png",
+      "validation/launcher-ui-020/settings-applied.png",
+      "validation/launcher-ui-020/settings-restarted.png"
+    ],
+    "availability": "Detailed artifacts are retained locally for review and are not part of the public source release."
+  },
+  "limitations": [
+    "Meta+V is not a product failure claim: the isolated fixture has no native clipboard provider.",
+    "The native screenshot shortcut launches Spectacle; saved screenshot/recording behavior has separate service-agent evidence.",
+    "Read-only validation descriptors observed actual state. Synthetic desktop entries were setup only; search, navigation, activation and settings controls used native pointer/keyboard.",
+    "Pointer test coordinates were observed at 1280x720 with automatic UI scaling; other resolutions were not tested.",
+    "This earlier run used the system Quickshell with a Qt build-version warning. The linked follow-up repeats the native launcher checks on the verified Qt 6.12.1-matched runtime."
+  ],
+  "followUp": "docs/public-validation/clipboard-clock-020.json: matched runtime repeat, real applet Meta+V succeeds, corrected About label visually verified."
+}

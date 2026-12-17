@@ -1,0 +1,11 @@
+{
+  "KPlugin": {
+    "Id": "macshell_refraction",
+    "Name": "MacShell Advanced Liquid Glass",
+    "Description": "Explicit MacShell surface GPU backdrop refraction",
+    "Version": "0.2.0",
+    "License": "MIT",
+    "EnabledByDefault": false
+  },
+  "X-KDE-Ordering": 20
+}

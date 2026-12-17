@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "scope": "Offscreen Qt, synthetic HTML and ephemeral loopback only; no desktop/input changes",
+  "qtVersion": "6.12.1",
+  "controlAutoTextFetched": true,
+  "productionLabelFetchCount": 0,
+  "checks": [
+    {
+      "file": "MacShell/MacBar.qml",
+      "label": "text: rr.armedNow ?",
+      "format": "textFormat: Text.PlainText",
+      "status": "PASS"
+    },
+    {
+      "file": "MacShell/MacBar.qml",
+      "label": "text: rr.modelData ? rr.modelData.sub",
+      "format": "textFormat: Text.PlainText",
+      "status": "PASS"
+    },
+    {
+      "file": "MacShell/MacBar.qml",
+      "label": "text: cr.modelData ? cr.modelData.title",
+      "format": "textFormat: Text.PlainText",
+      "status": "PASS"
+    },
+    {
+      "file": "MacShell/MacBar.qml",
+      "label": "text: cr.modelData ? cr.modelData.sub",
+      "format": "textFormat: Text.PlainText",
+      "status": "PASS"
+    },
+    {
+      "file": "MacShell/MacBar.qml",
+      "label": "text: I18n.tr(mt.modelData.label)",
+      "format": "textFormat: Text.PlainText",
+      "status": "PASS"
+    },
+    {
+      "file": "MacShell/MacBar.qml",
+      "label": "text: it.isSep ? \"\" : (it.armedNow ?",
+      "format": "textFormat: Text.PlainText",
+      "status": "PASS"
+    },
+    {
+      "file": "MacShell/MacDock.qml",
+      "label": "text: lp.title",
+      "format": "textFormat: Text.PlainText",
+      "status": "PASS"
+    },
+    {
+      "file": "MacShell/MacDock.qml",
+      "label": "text: lp.sub",
+      "format": "textFormat: Text.PlainText",
+      "status": "PASS"
+    },
+    {
+      "file": "MacShell/MacDock.qml",
+      "label": "text: mi.isSep ?",
+      "format": "textFormat: Text.PlainText",
+      "status": "PASS"
+    }
+  ],
+  "sourceHashes": {
+    "MacShell/MacBar.qml": "fda6a5b21eaf6d130176bdc777fc348a8a3281e4ec4bb7c776533ca0ff2e8d73",
+    "MacShell/MacDock.qml": "5b1a2ac206cd013678f8899851ebc8d98436af2c3b89f2904c8ce389e055281c"
+  }
+}

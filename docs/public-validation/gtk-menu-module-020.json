@@ -1,0 +1,66 @@
+{
+  "package": "appmenu-gtk-module",
+  "version": "26.11.1-1",
+  "repository": "Arch extra",
+  "license": "LGPL-3.0-only",
+  "packageSha256": "77e74a4724698a4f4476dc70771c1eeeab3abaace5ab2a0326ba6c0100626d62",
+  "signature": "verified with system Arch keyring",
+  "signingFingerprint": "1519D5ABA65BF6FC2B73C7567A4E76095D8A52E4",
+  "baseline": {
+    "available": false,
+    "note": "GTK3 Wayland GMenu without module does not export KDE endpoint; local shellShowsMenubar was false in private KDE settings"
+  },
+  "module": {
+    "available": true,
+    "nativeTaskManagerEndpoint": true,
+    "topLevel": "Fixture File",
+    "submenu": "Synthetic action",
+    "backendOpen": true,
+    "backendClick": true,
+    "applicationActionObserved": true
+  },
+  "scope": "Owned synthetic GTK3 Wayland application in private matched Quickshell launcher; no main install or real-app universal support claim",
+  "limitations": [
+    "Initial private module run lacked compiled GSettings schema and exited; private schema compilation resolved it.",
+    "Private fixture uses process-only GTK_MODULES absolute module, LD_LIBRARY_PATH and GSETTINGS_SCHEMA_DIR to emulate normal package installation; no global GTK_PATH or GTK_THEME.",
+    "Menu action verified through existing native bridge; pointer UI acceptance not claimed."
+  ],
+  "downloadURL": "https://singapore.mirror.pkgbuild.com/extra/os/x86_64/appmenu-gtk-module-26.11.1-1-x86_64.pkg.tar.zst",
+  "upstreamSourceCommit": "427807ddd8a0c9594a7a4ffbe279d544911ce3bb",
+  "upstreamTag": "26.11.1",
+  "archRecipeSha256": "2b0aa46df465dbca9e5f329324d6a8750c4e3b3d137d48c8c786a8be18b820d4",
+  "archRecipeMatchesSignedPackageBuildInfo": true,
+  "dependencies": [
+    "at-spi2-core",
+    "bash",
+    "cairo",
+    "dconf",
+    "gdk-pixbuf2",
+    "glib2",
+    "glibc",
+    "gtk3",
+    "libgcc",
+    "wayland"
+  ],
+  "systemInstalled": false,
+  "cleanup": "owned fixture processes stopped; private compositor exited0",
+  "pointerUiTested": false,
+  "noRegistrarFallback": {
+    "canonicalRegistrarOwned": false,
+    "macshellRunning": false,
+    "moduleVerifiedMapped": true,
+    "ubuntuMenuProxy": "1",
+    "desktopEnvironmentHint": "niri",
+    "compositor": "owned private nested KWin (not actual Niri session)",
+    "gtkShellShowsMenubar": false,
+    "localGMenuBar": {
+      "visible": true,
+      "mapped": true,
+      "width": 600,
+      "height": 27
+    },
+    "syntheticScreenshotReviewed": true,
+    "cleanupExit": 0,
+    "scope": "No-registrar fallback with standard package environment; not universal cross-DE acceptance"
+  }
+}

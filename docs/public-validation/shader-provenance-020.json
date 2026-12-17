@@ -1,0 +1,498 @@
+{
+  "compiler": "qsb 6.12.1",
+  "command": "qsb --qt6 -o PRIVATE_OUTPUT MATCHING_SOURCE",
+  "scope": "CPU baking and extracted-payload comparison; no installed runtime replacement or GPU acceptance claim.",
+  "artifacts": [
+    {
+      "artifact": "MacShell/burn.frag.qsb",
+      "source": "MacShell/burn.frag",
+      "sourceSha256": "cb398e32c09db79e52e1bd7c08a140762f5b17f5f8b859b79272de0dbab08fe2",
+      "bundledSha256": "f7057c1e8af670f60070a7b2635d06c84276cf69c13c7d7f9470949833b20a69",
+      "compileExit": 0,
+      "rebuiltSha256": "619700b6c9ddcd00319ec36d106cab0846e6f015e1196e3dd56ea2f9bedb0369",
+      "byteIdentical": false,
+      "dumpIdentical": true,
+      "payloadComparisons": {
+        "spirv,100": true,
+        "glsl,100es": true,
+        "glsl,120": true,
+        "glsl,150": true,
+        "hlsl,50": true,
+        "msl,12": true,
+        "reflect": true
+      },
+      "runtimeArtifactChanged": false,
+      "payloadSha256": {
+        "spirv,100": {
+          "original": "8c095c45ab77e5f503b1084fc7095aae552d8f16e344efd4eba88f18265c6e7e",
+          "rebuilt": "8c095c45ab77e5f503b1084fc7095aae552d8f16e344efd4eba88f18265c6e7e"
+        },
+        "glsl,100es": {
+          "original": "8cd6d73bd2235a97c86fe603dd42974484824bc17e7e3e7c385ea4d7eb956314",
+          "rebuilt": "8cd6d73bd2235a97c86fe603dd42974484824bc17e7e3e7c385ea4d7eb956314"
+        },
+        "glsl,120": {
+          "original": "e875c5b8df1286cdcb17b4142d3f56d145c386cdb4f9c10f023dc796acd1fd4a",
+          "rebuilt": "e875c5b8df1286cdcb17b4142d3f56d145c386cdb4f9c10f023dc796acd1fd4a"
+        },
+        "glsl,150": {
+          "original": "5d0eaec081a3e2d40860377655ecff0cec796c50136572751f6c33408ff36c90",
+          "rebuilt": "5d0eaec081a3e2d40860377655ecff0cec796c50136572751f6c33408ff36c90"
+        },
+        "hlsl,50": {
+          "original": "5686451328ee4177056a114aa43cc03aabee6d9fdb58ea01cc43f985a2a04e9b",
+          "rebuilt": "5686451328ee4177056a114aa43cc03aabee6d9fdb58ea01cc43f985a2a04e9b"
+        },
+        "msl,12": {
+          "original": "50b9824101ec866e059ab1084695afd35cd3ac3742a79aff29c821ecefa91c38",
+          "rebuilt": "50b9824101ec866e059ab1084695afd35cd3ac3742a79aff29c821ecefa91c38"
+        },
+        "reflect": {
+          "original": "403946df16612a23c69e8081eb808a0c133f98dc9479128cd1c1fe6368e45048",
+          "rebuilt": "403946df16612a23c69e8081eb808a0c133f98dc9479128cd1c1fe6368e45048"
+        }
+      },
+      "finalArtifactSha256": "f7057c1e8af670f60070a7b2635d06c84276cf69c13c7d7f9470949833b20a69"
+    },
+    {
+      "artifact": "MacShell/contourglow.frag.qsb",
+      "source": "MacShell/contourglow.frag",
+      "sourceSha256": "4677f7224000a835d0251e491fd8790048de51878bddb0c8d635c7b8b679e579",
+      "bundledSha256": "5fd314b9c433fd7890e810129d9d07cd0b9146bb7464cc26122393a44f06f5f8",
+      "compileExit": 0,
+      "rebuiltSha256": "8fe9d6b1175b6dbe5afc188d27977cde7b2b9e13cde2c274f5bd2f2eb89a3e7b",
+      "byteIdentical": false,
+      "dumpIdentical": true,
+      "payloadComparisons": {
+        "spirv,100": true,
+        "glsl,100es": true,
+        "glsl,120": true,
+        "glsl,150": true,
+        "hlsl,50": true,
+        "msl,12": true,
+        "reflect": true
+      },
+      "runtimeArtifactChanged": false,
+      "payloadSha256": {
+        "spirv,100": {
+          "original": "dbcc955909ae4422196c8e80421acdf6e424f479f969ce1606c648d80e4263b6",
+          "rebuilt": "dbcc955909ae4422196c8e80421acdf6e424f479f969ce1606c648d80e4263b6"
+        },
+        "glsl,100es": {
+          "original": "608b9c05707abd33c6b56fe45c981f3a11f82ff37c3548cff621c01e81c6e44c",
+          "rebuilt": "608b9c05707abd33c6b56fe45c981f3a11f82ff37c3548cff621c01e81c6e44c"
+        },
+        "glsl,120": {
+          "original": "6c159ee586dd06621a8ee70fd29bf8ae9092712a401ff001d82d767d7b079db7",
+          "rebuilt": "6c159ee586dd06621a8ee70fd29bf8ae9092712a401ff001d82d767d7b079db7"
+        },
+        "glsl,150": {
+          "original": "26cfd9424dc827efa09d2b22961bc756c060503c0c0f84e8712e0ae7ccb60442",
+          "rebuilt": "26cfd9424dc827efa09d2b22961bc756c060503c0c0f84e8712e0ae7ccb60442"
+        },
+        "hlsl,50": {
+          "original": "4c7ab06ed753943364113c3f347a541cc58fa3b9ea47d75330615f9d89f2dbca",
+          "rebuilt": "4c7ab06ed753943364113c3f347a541cc58fa3b9ea47d75330615f9d89f2dbca"
+        },
+        "msl,12": {
+          "original": "ac9c8a947b5ce6fa748e8cb1687e8a1f711ea6c367639d137312f1ab7c46555f",
+          "rebuilt": "ac9c8a947b5ce6fa748e8cb1687e8a1f711ea6c367639d137312f1ab7c46555f"
+        },
+        "reflect": {
+          "original": "cd8507f21034d460045e12fae6eefb6961e15ea7cefa413d2ee74d0a293f0da0",
+          "rebuilt": "cd8507f21034d460045e12fae6eefb6961e15ea7cefa413d2ee74d0a293f0da0"
+        }
+      },
+      "finalArtifactSha256": "5fd314b9c433fd7890e810129d9d07cd0b9146bb7464cc26122393a44f06f5f8"
+    },
+    {
+      "artifact": "MacShell/dockglass.frag.qsb",
+      "source": "MacShell/dockglass.frag",
+      "sourceSha256": "ef1de12cee0207e75602ceccca154310d49f8958a03064c805f168b538c365e8",
+      "bundledSha256": "9b943756bbade5dc541d8025994fe3b2b05aac0056dde07dd68cc6be4f1047fc",
+      "compileExit": 0,
+      "rebuiltSha256": "268d3c078e2e962f05f5d8c22db448e134135a1445e0158ff863e4fc9ee6e8a4",
+      "byteIdentical": false,
+      "dumpIdentical": false,
+      "payloadComparisons": {
+        "spirv,100": false,
+        "glsl,100es": false,
+        "glsl,120": false,
+        "glsl,150": false,
+        "hlsl,50": false,
+        "msl,12": false,
+        "reflect": true
+      },
+      "runtimeArtifactChanged": true,
+      "payloadSha256": {
+        "spirv,100": {
+          "original": "2e088c210c10fb93dcae50bfe2caa89edab1a3a024311f4a8b60c380d613aeac",
+          "rebuilt": "2970b6c48165e219aba5f00aa6c7da28f56f120f8e2adacdf047f7059280e520"
+        },
+        "glsl,100es": {
+          "original": "fd5fd4491b3a96e3be749fa91095ef01d2cdf2261029c6b0246b61a5cba90baa",
+          "rebuilt": "e7dd3f3c2ff658c34acd3140714e475321a442768f0533dbe4d513debc6045d2"
+        },
+        "glsl,120": {
+          "original": "72372607efaff35e32ff6d8aa8eb035d2e9e20bfe7181a710185fbe63dae4912",
+          "rebuilt": "68ffee5ddf66a394186c3b90edac7baeaf8e29ac82e3620abb8f61fabf27fef3"
+        },
+        "glsl,150": {
+          "original": "624eb139b550c3a5ded4f565941a30eec5b44b2cb6596e8e355ef6617727dbd3",
+          "rebuilt": "cacce3684dd57ca9beafe3a8e767e8a8f72f39eaa35333aff7d180441ec73ed0"
+        },
+        "hlsl,50": {
+          "original": "04f0c067ddc935bb8c0af1d315ce7dfe9be5d82a386dd95fc3c075711d8e7e62",
+          "rebuilt": "9436dd946cdd4c35bcb3fc2b7419ff524b800e17c1cc0cb12d8b59d892df665d"
+        },
+        "msl,12": {
+          "original": "bed19c0858bfff143c626f576599bf102e89d131fd0433417b9b9766fb52381e",
+          "rebuilt": "76163b1678f73419aaac8a18fa0b4477cbbe85159142abaaf4286620556691de"
+        },
+        "reflect": {
+          "original": "61aef9001e923e34b45cb315348db3b1d90fa0c04a58394e4a432a872dd569b4",
+          "rebuilt": "61aef9001e923e34b45cb315348db3b1d90fa0c04a58394e4a432a872dd569b4"
+        }
+      },
+      "finalArtifactSha256": "268d3c078e2e962f05f5d8c22db448e134135a1445e0158ff863e4fc9ee6e8a4"
+    },
+    {
+      "artifact": "MacShell/dust.frag.qsb",
+      "source": "MacShell/dust.frag",
+      "sourceSha256": "df220fb441294153943d3aff37aeeb56bced5763b94a9bdd6068981fdd891a3d",
+      "bundledSha256": "b486a2a264e49fb89c99c70176cdb08a2f529287ef435c5662631843a52a7c66",
+      "compileExit": 0,
+      "rebuiltSha256": "3deb8199dfa2b7d8e92a0c1eb02091b75e21d7bdaa5583cefdabaf4bf356f603",
+      "byteIdentical": false,
+      "dumpIdentical": true,
+      "payloadComparisons": {
+        "spirv,100": true,
+        "glsl,100es": true,
+        "glsl,120": true,
+        "glsl,150": true,
+        "hlsl,50": true,
+        "msl,12": true,
+        "reflect": true
+      },
+      "runtimeArtifactChanged": false,
+      "payloadSha256": {
+        "spirv,100": {
+          "original": "7f9ae3703c571e291afaad305a55c4b62b80dc9eeabb5dde880aea2b5051b483",
+          "rebuilt": "7f9ae3703c571e291afaad305a55c4b62b80dc9eeabb5dde880aea2b5051b483"
+        },
+        "glsl,100es": {
+          "original": "e07b83fde3fb513479ef9a55fa37a96bdbe9efdda5d5de89de109bf68e5a20b9",
+          "rebuilt": "e07b83fde3fb513479ef9a55fa37a96bdbe9efdda5d5de89de109bf68e5a20b9"
+        },
+        "glsl,120": {
+          "original": "0d6b4f33979cbe33defdfa14ae92432c1636427267f1355a9c46154914ba8383",
+          "rebuilt": "0d6b4f33979cbe33defdfa14ae92432c1636427267f1355a9c46154914ba8383"
+        },
+        "glsl,150": {
+          "original": "cb0e89078c5205dc3631fdfe803e92cf02256e2c1eb26cf351d266b76549736e",
+          "rebuilt": "cb0e89078c5205dc3631fdfe803e92cf02256e2c1eb26cf351d266b76549736e"
+        },
+        "hlsl,50": {
+          "original": "22d61c1417f1396659022ed6651deccab3e108c7fb1bd6681ed608c6c99df451",
+          "rebuilt": "22d61c1417f1396659022ed6651deccab3e108c7fb1bd6681ed608c6c99df451"
+        },
+        "msl,12": {
+          "original": "4bc0e2f9f32758387ceee12e05b4063f4cbf56a448ed077d663d0346c4c063ff",
+          "rebuilt": "4bc0e2f9f32758387ceee12e05b4063f4cbf56a448ed077d663d0346c4c063ff"
+        },
+        "reflect": {
+          "original": "0667f228d131ac00a3cf04d9ae939802d64b1fd3657f1c4fbabbf376b7453f2a",
+          "rebuilt": "0667f228d131ac00a3cf04d9ae939802d64b1fd3657f1c4fbabbf376b7453f2a"
+        }
+      },
+      "finalArtifactSha256": "b486a2a264e49fb89c99c70176cdb08a2f529287ef435c5662631843a52a7c66"
+    },
+    {
+      "artifact": "MacShell/fade.frag.qsb",
+      "source": "MacShell/fade.frag",
+      "sourceSha256": "c613824a8e60f06b7e1361b8e4ddf56b05cd2e8bf6ec8469f3a9481e46e97ed5",
+      "bundledSha256": "4750978bad3058392990b3caff9498b54e03d8d72a7ebeb3c476e6294890601a",
+      "compileExit": 0,
+      "rebuiltSha256": "50214bf6fe356515b32b7d7f4e40857789af0d8024a862d9decdf0690bcd298d",
+      "byteIdentical": false,
+      "dumpIdentical": true,
+      "payloadComparisons": {
+        "spirv,100": true,
+        "glsl,100es": true,
+        "glsl,120": true,
+        "glsl,150": true,
+        "hlsl,50": true,
+        "msl,12": true,
+        "reflect": true
+      },
+      "runtimeArtifactChanged": false,
+      "payloadSha256": {
+        "spirv,100": {
+          "original": "e16e027cc518cb1239af38073df834ea36ad9e43bfa40155af4f41bcf5ada666",
+          "rebuilt": "e16e027cc518cb1239af38073df834ea36ad9e43bfa40155af4f41bcf5ada666"
+        },
+        "glsl,100es": {
+          "original": "d7a32380f5aea951e16fa59b6475b753af65a9bbe0893ef70f19aaea7d392789",
+          "rebuilt": "d7a32380f5aea951e16fa59b6475b753af65a9bbe0893ef70f19aaea7d392789"
+        },
+        "glsl,120": {
+          "original": "e46d4e65ee06d7d2e55afffbeb8cde64dad4d97d6d0a673e0e552ed48e64f1c4",
+          "rebuilt": "e46d4e65ee06d7d2e55afffbeb8cde64dad4d97d6d0a673e0e552ed48e64f1c4"
+        },
+        "glsl,150": {
+          "original": "7a4c624381e6ebf12a812be053e625583a73833a319a9766467019f7d6a3fdbf",
+          "rebuilt": "7a4c624381e6ebf12a812be053e625583a73833a319a9766467019f7d6a3fdbf"
+        },
+        "hlsl,50": {
+          "original": "deb831a351e1a8cc5d6357f59ad3585baad99fae3919325dc318850548ffefb5",
+          "rebuilt": "deb831a351e1a8cc5d6357f59ad3585baad99fae3919325dc318850548ffefb5"
+        },
+        "msl,12": {
+          "original": "c5082a1ee72b849102da9275b84ab043a8d0115aa7c94130b935f9b12c0e53b5",
+          "rebuilt": "c5082a1ee72b849102da9275b84ab043a8d0115aa7c94130b935f9b12c0e53b5"
+        },
+        "reflect": {
+          "original": "879165be0d8ea357583824b41b470c4da5c445ef35aaca36de74e66dbe5140f3",
+          "rebuilt": "879165be0d8ea357583824b41b470c4da5c445ef35aaca36de74e66dbe5140f3"
+        }
+      },
+      "finalArtifactSha256": "4750978bad3058392990b3caff9498b54e03d8d72a7ebeb3c476e6294890601a"
+    },
+    {
+      "artifact": "MacShell/genie.frag.qsb",
+      "source": "MacShell/genie.frag",
+      "sourceSha256": "1c3420c589a04d6d80001e02b52970830cc160cb32dd2719a1cb6e1cf7b9f3a3",
+      "bundledSha256": "5deec8dc6863280c0afd51620f5450a1c18ed2a42af63e27fc8563465a00f7ee",
+      "compileExit": 0,
+      "rebuiltSha256": "98e63fee5730d9e6c8028a2cd055a42aabd1fa46725b880fc132f1ee61aa9fa1",
+      "byteIdentical": false,
+      "dumpIdentical": true,
+      "payloadComparisons": {
+        "spirv,100": true,
+        "glsl,100es": true,
+        "glsl,120": true,
+        "glsl,150": true,
+        "hlsl,50": true,
+        "msl,12": true,
+        "reflect": true
+      },
+      "runtimeArtifactChanged": false,
+      "payloadSha256": {
+        "spirv,100": {
+          "original": "602ea3fd3da78c2188ead669116963d6a3743eb29c9cdb8774ae23bb1791e119",
+          "rebuilt": "602ea3fd3da78c2188ead669116963d6a3743eb29c9cdb8774ae23bb1791e119"
+        },
+        "glsl,100es": {
+          "original": "50268a518e209ba1b677b5729f90bf8baa45d075c5db976d7e59a71092011487",
+          "rebuilt": "50268a518e209ba1b677b5729f90bf8baa45d075c5db976d7e59a71092011487"
+        },
+        "glsl,120": {
+          "original": "9e7317c7bc9d8d31cfa8bb3f327fd1d462832e2b22484b335541fdb3bf5f0b93",
+          "rebuilt": "9e7317c7bc9d8d31cfa8bb3f327fd1d462832e2b22484b335541fdb3bf5f0b93"
+        },
+        "glsl,150": {
+          "original": "93f1f44d18af9bd2139e8348c59db47b5ac5cac49a2a4356e33c8ba87663aa68",
+          "rebuilt": "93f1f44d18af9bd2139e8348c59db47b5ac5cac49a2a4356e33c8ba87663aa68"
+        },
+        "hlsl,50": {
+          "original": "449ce98a18cbdaaaac0afb920a18e91ed6eed88fc6c88446db9072bca8137318",
+          "rebuilt": "449ce98a18cbdaaaac0afb920a18e91ed6eed88fc6c88446db9072bca8137318"
+        },
+        "msl,12": {
+          "original": "e37fa12c7290af366707aa6f4a1822f865b7dd5116ec75acee6b08ae00b98c76",
+          "rebuilt": "e37fa12c7290af366707aa6f4a1822f865b7dd5116ec75acee6b08ae00b98c76"
+        },
+        "reflect": {
+          "original": "dcfd58973d1bde4c44dd6828602212aa31c4fe115939be7d9887cdd74d4f31f2",
+          "rebuilt": "dcfd58973d1bde4c44dd6828602212aa31c4fe115939be7d9887cdd74d4f31f2"
+        }
+      },
+      "finalArtifactSha256": "5deec8dc6863280c0afd51620f5450a1c18ed2a42af63e27fc8563465a00f7ee"
+    },
+    {
+      "artifact": "MacShell/genie.vert.qsb",
+      "source": "MacShell/genie.vert",
+      "sourceSha256": "8d849b55b4364507b789a4f47feaf9874363ef92aa1bdd0ca4a966838007efef",
+      "bundledSha256": "a6e9fac09d8079d718b017d8ac8cb298dba1166bec3941773d838d0ea8aa3268",
+      "compileExit": 0,
+      "rebuiltSha256": "01636753f63b26aa0fce8319fce4ad42445cea3efc6e9e2485998d6b6d0f28bf",
+      "byteIdentical": false,
+      "dumpIdentical": true,
+      "payloadComparisons": {
+        "spirv,100": true,
+        "glsl,100es": true,
+        "glsl,120": true,
+        "glsl,150": true,
+        "hlsl,50": true,
+        "msl,12": true,
+        "reflect": true
+      },
+      "runtimeArtifactChanged": false,
+      "payloadSha256": {
+        "spirv,100": {
+          "original": "eae1c8a9695b335d9035c948d37791b7f0f80ce117340ab689c11b32a70f59c0",
+          "rebuilt": "eae1c8a9695b335d9035c948d37791b7f0f80ce117340ab689c11b32a70f59c0"
+        },
+        "glsl,100es": {
+          "original": "18c70fb1b8d02159cf0bbc6f16df9f9750844c9b99b3306c5021f277ef964c64",
+          "rebuilt": "18c70fb1b8d02159cf0bbc6f16df9f9750844c9b99b3306c5021f277ef964c64"
+        },
+        "glsl,120": {
+          "original": "e195f797cd4e08e58543d78db5815572cfc7035c5fe4bbb54ac7bef48b6cb6c7",
+          "rebuilt": "e195f797cd4e08e58543d78db5815572cfc7035c5fe4bbb54ac7bef48b6cb6c7"
+        },
+        "glsl,150": {
+          "original": "62b2faaf7bb3637894dcb0db9ecc616ce96bed311a67c69da25ee84bc072a959",
+          "rebuilt": "62b2faaf7bb3637894dcb0db9ecc616ce96bed311a67c69da25ee84bc072a959"
+        },
+        "hlsl,50": {
+          "original": "503738872f44eed809f1b49fc9d1882dff8bd0e50d6f500b0fb846d17ca75ba7",
+          "rebuilt": "503738872f44eed809f1b49fc9d1882dff8bd0e50d6f500b0fb846d17ca75ba7"
+        },
+        "msl,12": {
+          "original": "7e6006c2d6d6df5db06f590bed7d8bfb9c45c008dccda5c0be22a1d445318c3b",
+          "rebuilt": "7e6006c2d6d6df5db06f590bed7d8bfb9c45c008dccda5c0be22a1d445318c3b"
+        },
+        "reflect": {
+          "original": "c1860a9b18241894a1111d0abcf3d8ad5c5f07c4df14657950a057333161653a",
+          "rebuilt": "c1860a9b18241894a1111d0abcf3d8ad5c5f07c4df14657950a057333161653a"
+        }
+      },
+      "finalArtifactSha256": "a6e9fac09d8079d718b017d8ac8cb298dba1166bec3941773d838d0ea8aa3268"
+    },
+    {
+      "artifact": "MacShell/liquidglass.frag.qsb",
+      "source": "MacShell/liquidglass.frag",
+      "sourceSha256": "22084cbdeb80690649992fd504ba49f1954ad90e3622590abef8143678a5b6a1",
+      "bundledSha256": "8d9292ca1891f9a40587f3034092c6f71ecfc9180c039995bee257156490884e",
+      "compileExit": 0,
+      "rebuiltSha256": "855fcd3541ac0d021adc43b7288294208b5df8288f68105451b811f19832f12d",
+      "byteIdentical": false,
+      "dumpIdentical": true,
+      "payloadComparisons": {
+        "spirv,100": true,
+        "glsl,100es": true,
+        "glsl,120": true,
+        "glsl,150": true,
+        "hlsl,50": true,
+        "msl,12": true,
+        "reflect": true
+      },
+      "runtimeArtifactChanged": false,
+      "payloadSha256": {
+        "spirv,100": {
+          "original": "e9c3c172cdd5fe9f297e41ab889be71c10187a7c1cba886c0700af671bb16e76",
+          "rebuilt": "e9c3c172cdd5fe9f297e41ab889be71c10187a7c1cba886c0700af671bb16e76"
+        },
+        "glsl,100es": {
+          "original": "28b5a46984eff2b2097a9449c04d431b98f3bab369cecdef24547050da996346",
+          "rebuilt": "28b5a46984eff2b2097a9449c04d431b98f3bab369cecdef24547050da996346"
+        },
+        "glsl,120": {
+          "original": "6f3f8d27f182bf8c39e8266791984a032519cc55df6e9502754557b17334f9af",
+          "rebuilt": "6f3f8d27f182bf8c39e8266791984a032519cc55df6e9502754557b17334f9af"
+        },
+        "glsl,150": {
+          "original": "10958ac3e8c5bce304fd89a1f5cbdc74b654690854553242604e6c2c60fad458",
+          "rebuilt": "10958ac3e8c5bce304fd89a1f5cbdc74b654690854553242604e6c2c60fad458"
+        },
+        "hlsl,50": {
+          "original": "2cd57ff9bcbe43848e1b624f9c95d07a7d203e0d80781bf431d207d1cc8c6259",
+          "rebuilt": "2cd57ff9bcbe43848e1b624f9c95d07a7d203e0d80781bf431d207d1cc8c6259"
+        },
+        "msl,12": {
+          "original": "e8ea5cf1ef90a3d0f86399962ab85030efb3cb3fa41ef07e16138f48d23037dd",
+          "rebuilt": "e8ea5cf1ef90a3d0f86399962ab85030efb3cb3fa41ef07e16138f48d23037dd"
+        },
+        "reflect": {
+          "original": "e5dec7945f3f721445b802c44e517ee2ce2891a1b71d12fe96dc6bc57d212d98",
+          "rebuilt": "e5dec7945f3f721445b802c44e517ee2ce2891a1b71d12fe96dc6bc57d212d98"
+        }
+      },
+      "finalArtifactSha256": "8d9292ca1891f9a40587f3034092c6f71ecfc9180c039995bee257156490884e"
+    },
+    {
+      "artifact": "MacShell/tintcard.frag.qsb",
+      "source": "MacShell/tintcard.frag",
+      "sourceSha256": "fcb5040b7dee6bd3bace55ce8f5295b6d1fd3903772b2d357ea5d712da5f53c5",
+      "bundledSha256": "7b5e5c627cd42c9acbec0ba2cb1c48860a4c9dd84313ec7d343034d545dd212c",
+      "compileExit": 0,
+      "rebuiltSha256": "5ad4b9897e0f6d925e7b961fd14c31a63826a51734a7fe2c78754a18ee7ba81a",
+      "byteIdentical": false,
+      "dumpIdentical": true,
+      "payloadComparisons": {
+        "spirv,100": true,
+        "glsl,100es": true,
+        "glsl,120": true,
+        "glsl,150": true,
+        "hlsl,50": true,
+        "msl,12": true,
+        "reflect": true
+      },
+      "runtimeArtifactChanged": false,
+      "payloadSha256": {
+        "spirv,100": {
+          "original": "05992776c0e2267525da35dd173489be8ced85aaa7d5fd4b0576c97bbf4e962b",
+          "rebuilt": "05992776c0e2267525da35dd173489be8ced85aaa7d5fd4b0576c97bbf4e962b"
+        },
+        "glsl,100es": {
+          "original": "00cac72c166afec5f18f35619dce2046ae22cbaf2800df56a574ea52b4dff46e",
+          "rebuilt": "00cac72c166afec5f18f35619dce2046ae22cbaf2800df56a574ea52b4dff46e"
+        },
+        "glsl,120": {
+          "original": "5754db8edcd2ec40362e06c5597870da0991a6d361aa7b82d9c4ab98c1a79e7a",
+          "rebuilt": "5754db8edcd2ec40362e06c5597870da0991a6d361aa7b82d9c4ab98c1a79e7a"
+        },
+        "glsl,150": {
+          "original": "ac907cdf2ac9163c0078ace52574443f73ee46e75e80fb16769e1173284445e2",
+          "rebuilt": "ac907cdf2ac9163c0078ace52574443f73ee46e75e80fb16769e1173284445e2"
+        },
+        "hlsl,50": {
+          "original": "859958474ae9ddb5d3e42344a110fb4b8ca00de310c7b015f19c368d91635cc4",
+          "rebuilt": "859958474ae9ddb5d3e42344a110fb4b8ca00de310c7b015f19c368d91635cc4"
+        },
+        "msl,12": {
+          "original": "8dedcce572f70261323839589625ce9ad5ae48858fecaf17100f2b007f787590",
+          "rebuilt": "8dedcce572f70261323839589625ce9ad5ae48858fecaf17100f2b007f787590"
+        },
+        "reflect": {
+          "original": "8535438cb674dc0a52d5021e7500e31f700a0d1fdd556ab7eb35da13815091da",
+          "rebuilt": "8535438cb674dc0a52d5021e7500e31f700a0d1fdd556ab7eb35da13815091da"
+        }
+      },
+      "finalArtifactSha256": "7b5e5c627cd42c9acbec0ba2cb1c48860a4c9dd84313ec7d343034d545dd212c"
+    }
+  ],
+  "serializationNote": "Raw QSB bytes differed; compare extracted target bytes and reflection separately.",
+  "compilerSha256": "868d7e278f7dcba3c76df1561cbaeb321b713a20f25dea8df9de6c7477c66090",
+  "glslEquivalenceMethod": "Strip comments, tokenize without whitespace, normalize decimal float tokens to IEEE754 binary32 bytes; compare every token in order, preserving identifiers, operators and integer literals.",
+  "dockOpenGlComparison": {
+    "glsl-100es": {
+      "originalSha256": "fd5fd4491b3a96e3be749fa91095ef01d2cdf2261029c6b0246b61a5cba90baa",
+      "rebuiltSha256": "e7dd3f3c2ff658c34acd3140714e475321a442768f0533dbe4d513debc6045d2",
+      "normalizedTokensEqual": true,
+      "tokenCount": 1706
+    },
+    "glsl-120": {
+      "originalSha256": "72372607efaff35e32ff6d8aa8eb035d2e9e20bfe7181a710185fbe63dae4912",
+      "rebuiltSha256": "68ffee5ddf66a394186c3b90edac7baeaf8e29ac82e3620abb8f61fabf27fef3",
+      "normalizedTokensEqual": true,
+      "tokenCount": 1697
+    },
+    "glsl-150": {
+      "originalSha256": "624eb139b550c3a5ded4f565941a30eec5b44b2cb6596e8e355ef6617727dbd3",
+      "rebuiltSha256": "cacce3684dd57ca9beafe3a8e767e8a8f72f39eaa35333aff7d180441ec73ed0",
+      "normalizedTokensEqual": true,
+      "tokenCount": 1687
+    }
+  },
+  "dockRepair": "Replaced mixed-target bundle from unchanged upstream source. Original GLSL matches rebuilt normalized binary32 token streams; original HLSL/MSL retained a different older edge-light formula. Rebuilt targets now share one compilation input.",
+  "limitations": [
+    "Historical compiler provenance and byte-for-byte QSB serialization reproducibility are not established.",
+    "OpenGL token correspondence is not a rendered-image comparison.",
+    "Eight original bundles retained; all extracted target payloads and reflection match the recorded source rebuild.",
+    "Original Dock bundle retained in private recovery storage; not exported.",
+    "Unpaired liquidglass-fixed.frag.qsb remains excluded from public exports."
+  ],
+  "relatedRuntimeValidation": "shader-runtime-020.json"
+}

@@ -1,0 +1,101 @@
+{
+  "scope": "Private nested compositor, immutable actual MacShell source, synthetic Qt windows. Not a main-session or actual-lock acceptance claim.",
+  "tests": [
+    {
+      "name": "Actual Dock pointer hover opens correct native UUID stream",
+      "status": "PASS"
+    },
+    {
+      "name": "Pointer exit destroys all preview streams",
+      "status": "PASS"
+    },
+    {
+      "name": "Pointer minimizes active fixture 0",
+      "status": "PASS"
+    },
+    {
+      "name": "Pointer restores fixture 0",
+      "status": "PASS"
+    },
+    {
+      "name": "Pointer minimizes active fixture 1",
+      "status": "PASS"
+    },
+    {
+      "name": "Pointer restores fixture 1",
+      "status": "PASS"
+    },
+    {
+      "name": "Two native windows retain one application cell",
+      "status": "PASS"
+    },
+    {
+      "name": "Preview UUID matches the selected native window after each rapid switch",
+      "status": "PASS"
+    },
+    {
+      "name": "Rapid-switch exit tears down all streams",
+      "status": "PASS"
+    },
+    {
+      "name": "maximize overlap hides Dock without forced reveal",
+      "status": "PASS"
+    },
+    {
+      "name": "maximize restore reveals nonoverlapping Dock",
+      "status": "PASS"
+    },
+    {
+      "name": "fullscreen overlap hides Dock without forced reveal",
+      "status": "PASS"
+    },
+    {
+      "name": "fullscreen restore reveals nonoverlapping Dock",
+      "status": "PASS"
+    },
+    {
+      "name": "Native Dock bounded gate complete",
+      "status": "PASS"
+    },
+    {
+      "name": "Keep in Dock using actual menu row pointer",
+      "status": "PASS"
+    },
+    {
+      "name": "Launch stopped pinned synthetic app by actual Dock pointer",
+      "status": "PASS"
+    },
+    {
+      "name": "Remove from Dock using actual menu row pointer",
+      "status": "PASS"
+    },
+    {
+      "name": "Drag outside past hide delay then release",
+      "status": "PASS"
+    }
+  ],
+  "reviewedSyntheticImages": [
+    "dock-preview-020-hover.png",
+    "dock-pin-020-hover-row.png",
+    "dock-pin-020-remove-menu.png"
+  ],
+  "notTested": [
+    "Main desktop integration",
+    "Current X11 integration",
+    "Multi-monitor preview positioning",
+    "Actual session lock",
+    "Cross-application rapid pointer sweep"
+  ],
+  "sourceSha256": {
+    "MacShell/MacDock.qml": "e3c296c710e1b59382502c7b0930af87307a9160ac581fb999e69c760ad6a553",
+    "MacShell/NativeWindowPreview.qml": "2cc5732a5020d16e2b0fef812e0071d30c8342aba4f5081082d764fa817932d0",
+    "MacShell/Plasma/PlasmaBackend.qml": "7f12f7d6fb622d957dec7184d17a7cb3257c0fe89707fe14375724f523b50289",
+    "MacShell/shell.qml": "baedd5963c7f8a20ad2b4b6339dedfba4899807e3357c0308ea2b9cb7f0c1045",
+    "backend/macshell-plasma-bridge": "326114ddfa7e4d22a57fee59a8173cf65b59ae179c46b4e2765008eb8d8ad554",
+    "kwin/main.js": "054c787a68fdd517a435349de6a5e455e8a42045d2fb2ce1a34a8c49fb066b60",
+    "validation/dock-preview-020-check.py": "cf33282dbd74d886ce38257619457cf06bad6dfcfbcc6f45713e7de94ef692d4",
+    "MacShell/MacBar.qml": "904855262294100ead5e69d399e01564d3923d0afdfd8200e0b8265e907b05b5",
+    "MacShell/Plasma/PlasmaAppMenu.qml": "f235cb4500ba6530759790a49e738e1db9ebe4ffb15a12e2aba15eae14058007",
+    "backend/appmenu.py": "f080a274ea4ed43689bc1e0e5bab7af38130368d76e87f50a966365e96b1b1ec"
+  }
+}

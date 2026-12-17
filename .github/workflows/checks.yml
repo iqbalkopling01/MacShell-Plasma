@@ -1,0 +1,37 @@
+name: Isolated source checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: System Python test dependencies
+        run: sudo apt-get update && sudo apt-get install -y python3-dbus python3-gi dbus-x11
+      - name: Packaging and mocked integrations
+        run: |
+          /usr/bin/python3 -m unittest discover -s packaging/tests -v
+          /usr/bin/python3 -m unittest discover -s integrations -p 'test_*.py' -v
+      - name: Backend on private session bus
+        run: dbus-run-session -- env MACSHELL_TEST_PRIVATE_DBUS=1 /usr/bin/python3 -m unittest discover -s backend/tests -v
+      - name: JavaScript contracts
+        run: |
+          node backend/tests/dock_identity.test.cjs
+          node backend/tests/dock_visibility.test.cjs
+          node backend/tests/qml_adapter.test.cjs
+          node backend/tests/control_center.test.cjs
+          node kwin/tests/bridge.test.cjs
+      - name: Temporary HOME installation smoke
+        run: /usr/bin/python3 packaging/smoke.py
+      - name: Create reviewed runner-local source export
+        run: /usr/bin/python3 packaging/public_export.py --output "$RUNNER_TEMP/public-source"
+# No real compositor/browser lifecycle, QML rendering or release publishing here.

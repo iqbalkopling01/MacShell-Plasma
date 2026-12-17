@@ -1,0 +1,56 @@
+{
+  "scope": "Native Spectacle recording of private synthetic nested output only; actual MacShell tray binding",
+  "checks": [
+    {
+      "test": "Native Spectacle recording tray registered",
+      "status": "PASS",
+      "detail": "dbus.Struct((dbus.String(''), dbus.Array([], signature=dbus.Signature('(iiay)')), dbus.String('Spectacle is Recording'), dbus.String('Time recorded: 0:00\\nClick to finish recording')), signature=None, variant_level=1)"
+    },
+    {
+      "test": "Actual MacShell native elapsed display advances",
+      "status": "PASS",
+      "detail": {
+        "first": "Time recorded: 0:00",
+        "last": "Time recorded: 0:06"
+      }
+    },
+    {
+      "test": "Native stop and tray cleanup",
+      "status": "PASS",
+      "detail": []
+    },
+    {
+      "test": "Native encoded private video saved",
+      "status": "PASS",
+      "detail": {
+        "ffprobe": {
+          "streams": [
+            {
+              "width": 1280,
+              "height": 720
+            }
+          ],
+          "format": {
+            "duration": "6.679000"
+          }
+        }
+      }
+    }
+  ],
+  "renderingObserved": false,
+  "renderingBoundaries": "Finishing can be shorter than polling interval; only observed native states count.",
+  "firstAttempt": {
+    "result": "FAIL",
+    "cause": "Installed Spectacle exposes native SNI Id Spectacle, while QML compared only lowercase; real recording started but CC failed to recognize it.",
+    "fix": "Normalize native item Id to lowercase before matching."
+  },
+  "sourceSha256": {
+    "MacShell/MacBar.qml": "9c40f2454bba2ce4079e20b21ad461cb490c1215538657d430fc2ad77cea078d",
+    "validation/recording-native-020-check.py": "dbcc40ef40b758bbdc9c4e890a223c5cd5bdbd63668faf08c4203c4f19c06d7b"
+  },
+  "limitations": [
+    "Finishing/rendering transition was too short to observe; no native rendering-state UI pass claimed.",
+    "Actual native tray was disabled during Recording, native elapsed advanced 0:00 to 0:06, native Activate stopped and saved a6.679s1280x720 WebM.",
+    "Separate private PipeWire policy-only instance, private compositor and synthetic backdrop; no main screen or audio capture."
+  ]
+}

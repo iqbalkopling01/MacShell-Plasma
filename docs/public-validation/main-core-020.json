@@ -1,0 +1,118 @@
+{
+  "version": "0.2.0 integration candidate",
+  "date": "2026-12-05",
+  "scope": "Actual main core installation/readback/scoped startup; not full main visual or authenticated lifecycle acceptance",
+  "installation": {
+    "sourceRevision": "06d4964bcff7ff56d8bb2bcce70f42f23412819d",
+    "runtimeSHA256": "86923bc88f4fd8a16447d23448638f3be5e99a9afaa0db29ee9803e79b446285",
+    "runtime": "Quickshell 0.3.2 rebuilt against Qt 6.12.1",
+    "transactionalUpgradeBackupRetained": true,
+    "matchedRuntimeSelectionBackupRetained": true,
+    "ready": true,
+    "bridgeReady": true,
+    "files": {
+      "MacShell": {
+        "filesMatched": 123,
+        "mismatches": []
+      },
+      "backend": {
+        "filesMatched": 16,
+        "mismatches": []
+      },
+      "integrations": {
+        "filesMatched": 20,
+        "mismatches": []
+      },
+      "packaging": {
+        "filesMatched": 18,
+        "mismatches": []
+      },
+      "kwin": {
+        "filesMatched": 2,
+        "mismatches": []
+      }
+    },
+    "idempotentStart": "same launcher and shell process retained",
+    "ownedStopStart": "pass",
+    "currentStartup": {
+      "markerPresent": true,
+      "qmlRuntimeErrors": 0
+    }
+  },
+  "visuals": {
+    "profile": "balanced",
+    "renderer": "native",
+    "effectiveRenderer": "native",
+    "backdrop": "kwin-native-blur",
+    "blurAvailable": true,
+    "gaming": false,
+    "refraction": false,
+    "activeRegions": [],
+    "error": "",
+    "liveCapture": false
+  },
+  "appearance": {
+    "mode": "dark",
+    "effectiveMode": "dark",
+    "colorScheme": "Darkly",
+    "decoration": "__aurorae__svg__McSur-dark",
+    "csdEnabled": true,
+    "profileEnabled": true,
+    "chromeThemePolicyBlocked": false,
+    "appearanceConflicts": [],
+    "warnings": [],
+    "error": ""
+  },
+  "nativeGtkMenuLifecycle": {
+    "writer": "Plasma 6.8.3 gmenudbusmenuproxy",
+    "writeTrigger": "canonical AppMenu registrar starts",
+    "cleanupTrigger": "canonical registrar disappears while native proxy is alive",
+    "moduleBefore": "colorreload-gtk-module",
+    "moduleWhileActive": "colorreload-gtk-module:appmenu-gtk-module",
+    "menubarBefore": null,
+    "menubarWhileActive": "1",
+    "stopRestoresExactPriorBytes": true,
+    "themeStable": true,
+    "successfulStopStartCycles": 2,
+    "normalCleanupPassed": true,
+    "abruptExitOrLogoutTested": false,
+    "processProbeCorrection": "Initial process-presence probe used truncated comm matching incorrectly; discarded those false flags. GTK settings/readback and action outcomes remain exact."
+  },
+  "limits": [
+    "Main user apps were not closed, captured or inspected.",
+    "No main pointer/keyboard automation or Dark-Light cycle in this deployment check.",
+    "No main experimental effect installed or enabled.",
+    "No real lock/unlock, suspend/resume, logout/login or cross-DE session acceptance.",
+    "Current startup error scan is bounded to listed QML runtime error patterns, not a claim that every subsystem is error-free.",
+    "Native menu module compatibility is separate from theme synchronization."
+  ],
+  "subsequentNativeDndDeployment": {
+    "sourceRevision": "3a214e858f2080528c252e3766fa566900da41df",
+    "ready": true,
+    "bridgeReady": true,
+    "codeFileCounts": {
+      "MacShell": 125,
+      "backend": 17,
+      "integrations": 20,
+      "packaging": 18,
+      "kwin": 2
+    },
+    "codeMismatches": [],
+    "nativeConfigHashesUnchanged": true,
+    "readOnlyDnd": {
+      "open": false,
+      "dnd": false,
+      "dndManual": false,
+      "dndAvailable": true,
+      "dndBusy": false,
+      "dndStatus": "Off"
+    },
+    "nativeNotificationsInhibited": false,
+    "qmlRuntimeErrors": 0,
+    "renderer": "native",
+    "backupRetained": true,
+    "scope": "Actual main installation/read-only state; no DND toggle or pointer acceptance on main"
+  },
+  "latestInstalledSourceRevision": "3a214e858f2080528c252e3766fa566900da41df",
+  "revisionNote": "installation describes the first core upgrade; subsequentNativeDndDeployment describes the latest. Later report-only commits are not claimed as another main runtime install."
+}

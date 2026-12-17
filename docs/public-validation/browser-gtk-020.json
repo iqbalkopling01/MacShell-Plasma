@@ -1,0 +1,155 @@
+{
+  "scope": "Private KWin/bus/HOME and new profiles; synthetic pages only",
+  "tests": [
+    {
+      "browser": "chrome",
+      "mode": "dark",
+      "restart": false,
+      "version": "Chrome/148.0.7778.167",
+      "probe": {
+        "dark": true,
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(18, 18, 18)"
+      },
+      "nativeState": {
+        "colorScheme": "Darkly",
+        "effectiveMode": "dark",
+        "csdEnabled": true,
+        "chromeThemePolicyBlocked": false
+      },
+      "sandboxDisabled": false,
+      "captionPixelInspection": "pass",
+      "nativeCaptionInsetPixels": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "browser": "chrome",
+      "mode": "light",
+      "restart": false,
+      "version": "Chrome/148.0.7778.167",
+      "probe": {
+        "dark": false,
+        "foreground": "rgb(0, 0, 0)",
+        "background": "rgb(255, 255, 255)"
+      },
+      "nativeState": {
+        "colorScheme": "(custom palette)",
+        "effectiveMode": "light",
+        "csdEnabled": true,
+        "chromeThemePolicyBlocked": false
+      },
+      "sandboxDisabled": false,
+      "captionPixelInspection": "pass",
+      "nativeCaptionInsetPixels": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "browser": "chrome",
+      "mode": "dark",
+      "restart": true,
+      "version": "Chrome/148.0.7778.167",
+      "probe": {
+        "dark": true,
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(18, 18, 18)"
+      },
+      "nativeState": {
+        "colorScheme": "Darkly",
+        "effectiveMode": "dark",
+        "csdEnabled": true,
+        "chromeThemePolicyBlocked": false
+      },
+      "sandboxDisabled": false,
+      "captionPixelInspection": "pass",
+      "nativeCaptionInsetPixels": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "browser": "helium",
+      "mode": "dark",
+      "restart": false,
+      "version": "Chrome/158.0.8127.88",
+      "probe": {
+        "dark": true,
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(18, 18, 18)"
+      },
+      "nativeState": {
+        "colorScheme": "Darkly",
+        "effectiveMode": "dark",
+        "csdEnabled": true,
+        "chromeThemePolicyBlocked": false
+      },
+      "sandboxDisabled": false,
+      "captionPixelInspection": "pass",
+      "nativeCaptionInsetPixels": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "browser": "helium",
+      "mode": "light",
+      "restart": false,
+      "version": "Chrome/158.0.8127.88",
+      "probe": {
+        "dark": false,
+        "foreground": "rgb(0, 0, 0)",
+        "background": "rgb(255, 255, 255)"
+      },
+      "nativeState": {
+        "colorScheme": "(custom palette)",
+        "effectiveMode": "light",
+        "csdEnabled": true,
+        "chromeThemePolicyBlocked": false
+      },
+      "sandboxDisabled": false,
+      "captionPixelInspection": "pass",
+      "nativeCaptionInsetPixels": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "browser": "helium",
+      "mode": "dark",
+      "restart": true,
+      "version": "Chrome/158.0.8127.88",
+      "probe": {
+        "dark": true,
+        "foreground": "rgb(255, 255, 255)",
+        "background": "rgb(18, 18, 18)"
+      },
+      "nativeState": {
+        "colorScheme": "Darkly",
+        "effectiveMode": "dark",
+        "csdEnabled": true,
+        "chromeThemePolicyBlocked": false
+      },
+      "sandboxDisabled": false,
+      "captionPixelInspection": "pass",
+      "nativeCaptionInsetPixels": {
+        "x": 0,
+        "y": 0
+      }
+    }
+  ],
+  "mainSessionTested": false,
+  "captionActionsTested": false,
+  "testedSourceHashes": {
+    "integrations/appearance.py": "02053cfb3e32694316f0d6768ecb27675764fbe0e50f1f635523bfdf7c43906d",
+    "integrations/csd.py": "e4387cd056c46fb778d70fce0f876289ae2e81664a0b73ce943cb039c3a2fdeb",
+    "validation/nested-0143.py": "9fcbeb332b2c2d88e31df5afd8396997b703c43420db9e57297ba785b9c21b9f",
+    "MacShell/MacBar.qml": "97064efdf524efc1cf14f7764ee8c4960b6c1a01ab275445dff78edf9ad3f7ea"
+  },
+  "browserExecutables": {
+    "chrome": "/usr/bin/google-chrome-stable",
+    "helium": "Installed Helium0.22.5.1 AppImage, extracted same executable for disposable-profile test; normal launcher unchanged"
+  }
+}

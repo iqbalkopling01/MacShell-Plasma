@@ -1,0 +1,105 @@
+{
+  "version": "0.2.0 release candidate",
+  "scope": "Isolated packaging and Qt compiler gates; no stable-release or main-desktop acceptance claim",
+  "sourceSha256": {
+    "packaging/install.py": "01d7a93f272fae63d4aeb07bac4e77d98c64978fff7559538945c2c86c34afc7",
+    "packaging/public_export.py": "d914f5dc7bd30fb1d75affd3fd0b57026c002714a39c2d77879e324f07f7322b",
+    "packaging/quickshell_runtime.py": "35260a183188bb38fc4f9b9ebc788b4537d51269967ba6e5262bac50aa025253",
+    "packaging/build_renderer.py": "ebdaf2915db1710f32ed169bc4f4b228ba5271c56da72dfa4c7517f656f8daaf",
+    "packaging/macshell_plasma.py": "17e095a795c67b4c1e6ff7d704f37dd42805d9036628ada9f5f76b260e2b910a",
+    "packaging/smoke.py": "a301397d27bf939716874ea88f6787fce8ecdb2c44ea9220b388e9468f41e3fa",
+    "packaging/tests/test_build_renderer.py": "730011c5547c6edb12e8df5e8464c02c8b1cce44167047b01a97d0b87f527a86",
+    "packaging/tests/test_install.py": "3b29ad9b67c9e5988c2cecc28cf016a01bbfea77c5de34224bfcfae4272d53ca",
+    "packaging/tests/test_launcher.py": "21d5a527c19ca26574e18cf5f7ab4698031854f70fd7d3e7adb132bbe7919f98",
+    "packaging/tests/test_public_export.py": "000e651540a46c18134ce82b3e10144b6e6334eb5ebfd3cefe84affb18633f22",
+    "packaging/tests/test_quickshell_runtime.py": "dd052e0f5ab705f2983539af08e197b13e870f17786a2a366b77c3ffe163fe94",
+    "packaging/tests/test_renderer.py": "db051c297aef809004556fb5dc8e978e8f8915b7658d0762d8ad40c0a611a238",
+    "packaging/renderer.py": "040686b9ea1889b8df2906e289d920a8bab47ce623439b32f9ec95f99cf48866"
+  },
+  "checks": [
+    {
+      "command": "python -m unittest discover -s packaging/tests -v",
+      "passed": 43,
+      "skipped": 0
+    },
+    {
+      "command": "python packaging/smoke.py --qmllint /usr/lib/qt6/bin/qmllint --qmlcachegen /usr/lib/qt6/qmlcachegen",
+      "qmlSyntaxFiles": 61,
+      "qmlBytecodeFiles": 61,
+      "duplicateHandlerRegressionRejected": true,
+      "actualSourceTemporaryInstallDoctorHelperUninstall": "pass"
+    },
+    {
+      "publicExportDryRunFiles": 318,
+      "missingRequired": 0,
+      "credentialCandidates": 0,
+      "localHomePaths": 0,
+      "unpairedShaders": 0
+    },
+    {
+      "matchedRuntime": "Qt 6.12.1; Quickshell 0.3.2 exact source; standalone offscreen module imports pass; startup/restart selector tested with fixture; no global PATH change"
+    }
+  ],
+  "limitations": [
+    "Final archive readback and hashes are recorded beside the produced archive; source/package checks do not establish desktop acceptance.",
+    "Compiler gates do not load modules or prove live UI.",
+    "Native effect is source-only and not installed or enabled by these tests.",
+    "Shader bundle source correspondence does not prove byte reproducibility.",
+    "Global integrations use their own explicit rollback."
+  ],
+  "negativeFindings": [
+    {
+      "issue": "New launcher fixture inherited the caller MacShell configuration override and wrote a temporary-runtime selection outside its test HOME.",
+      "resolution": "Exact fixture JSON was verified and removed; no main restart occurred. Fixture now pins config/data/state and smoke strips inherited MacShell overrides. Corrected complete suite passes.",
+      "remainingSelection": "none from fixture"
+    }
+  ],
+  "finalCrossComponentGates": {
+    "packagingTests": 43,
+    "integrationTests": 131,
+    "privateSessionBusBackendTests": 51,
+    "javascriptContracts": [
+      "dock_identity",
+      "dock_visibility",
+      "qml_adapter",
+      "control_center",
+      "kwin_bridge"
+    ],
+    "allExitZero": true,
+    "qmlSyntaxAndBytecodeFiles": 61,
+    "scope": "Isolated fixtures, private bus and compiler checks; no live user desktop acceptance"
+  },
+  "postNotificationIntegrationGates": {
+    "sourceRevision": "3a214e858f2080528c252e3766fa566900da41df",
+    "allExitZero": true,
+    "qmlSyntaxAndBytecodeFiles": 63,
+    "javascriptContracts": 5,
+    "actualTemporaryHomeInstallDoctorHelperUninstall": "PASS",
+    "sourceStableDuringAndAfterGates": true,
+    "mainDeploymentEvidence": "main-core-020.json",
+    "scope": "New native DND QML and bridge integration delta; does not close main UI or hardware acceptance"
+  },
+  "historicalChecksNote": "Original source hashes/counts remain historical; subsequent gates and final source preflight are recorded below.",
+  "finalExportPreflight": {
+    "sourceRevision": "b8bf65565ae21def407229fc6eb3a904c25802a8",
+    "exporterSHA256": "d514488afec2898376b49c19c539d1cad3447beac51dc08a62f49ac951e7f798",
+    "selectedFiles": 343,
+    "untrackedSelectedFiles": 0,
+    "requiredMissing": 0,
+    "credentialPatternCandidates": 0,
+    "specificHomePaths": 0,
+    "unpairedShaders": 0,
+    "jsonParsed": true,
+    "localMarkdownLinksChecked": 31,
+    "brokenLocalLinks": 0,
+    "manifestHashesVerified": 343,
+    "manifestMismatches": 0,
+    "unexpectedExportFiles": 0,
+    "command": "python3 packaging/smoke.py (from the exported source)",
+    "actualTemporaryHomeInstallDoctorHelperUninstall": "PASS",
+    "managedPathsRemoved": 5,
+    "compilerRerun": false,
+    "compilerEvidence": "postNotificationIntegrationGates: unchanged runtime source passed all 63 QML syntax/bytecode checks at 3a214e8",
+    "scope": "Actual source-only preflight; later report-only changes require final archive manifest readback, recorded in the external release record. No publication or main UI claim."
+  }
+}

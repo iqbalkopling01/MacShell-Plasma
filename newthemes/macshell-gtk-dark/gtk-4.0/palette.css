@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: LGPL-2.1-only
+ * Palette declarations adapted from adw-gtk3 v6.5 GTK4 libadwaita.css.
+ * Upstream: https://github.com/lassekongo83/adw-gtk3/tree/v6.5
+ * See COPYING.adw-gtk3 and THIRD_PARTY_NOTICES.
+ */
+/* Explicit family palette matching the installed adw-gtk3 palette.
+ * GTK4/X11 may report an unsupported interface color scheme, leaving
+ * the shared base media query light even under a dark theme name.
+ * Keep base widget styling and higher-priority application/user CSS. */
+@define-color destructive_bg_color @red_4;
+@define-color destructive_fg_color white;
+@define-color success_bg_color @green_5;
+@define-color success_fg_color white;
+@define-color warning_bg_color #cd9309;
+@define-color warning_fg_color RGB(0 0 0 / 80%);
+@define-color error_bg_color @red_4;
+@define-color error_fg_color white;
+@define-color accent_color oklab(from @accent_bg_color max(l, 0.85) a b);
+@define-color destructive_color oklab(from @destructive_bg_color max(l, 0.85) a b);
+@define-color success_color oklab(from @success_bg_color max(l, 0.85) a b);
+@define-color warning_color oklab(from @warning_bg_color max(l, 0.85) a b);
+@define-color error_color oklab(from @error_bg_color max(l, 0.85) a b);
+@define-color window_bg_color #222226;
+@define-color window_fg_color white;
+@define-color view_bg_color #1d1d20;
+@define-color view_fg_color white;
+@define-color headerbar_bg_color #2e2e32;
+@define-color headerbar_fg_color white;
+@define-color headerbar_border_color white;
+@define-color headerbar_backdrop_color @window_bg_color;
+@define-color headerbar_shade_color RGB(0 0 6 / 36%);
+@define-color headerbar_darker_shade_color RGB(0 0 12 / 90%);
+@define-color sidebar_bg_color #2e2e32;
+@define-color sidebar_fg_color white;
+@define-color sidebar_backdrop_color #28282c;
+@define-color sidebar_shade_color RGB(0 0 6 / 25%);
+@define-color sidebar_border_color RGB(0 0 6 / 36%);
+@define-color secondary_sidebar_bg_color #28282c;
+@define-color secondary_sidebar_fg_color white;
+@define-color secondary_sidebar_backdrop_color #252529;
+@define-color secondary_sidebar_shade_color RGB(0 0 6 / 25%);
+@define-color secondary_sidebar_border_color RGB(0 0 6 / 36%);
+@define-color card_bg_color RGB(255 255 255 / 8%);
+@define-color card_fg_color white;
+@define-color card_shade_color RGB(0 0 6 / 36%);
+@define-color dialog_bg_color #36363a;
+@define-color dialog_fg_color white;
+@define-color popover_bg_color #36363a;
+@define-color popover_fg_color white;
+@define-color popover_shade_color RGB(0 0 6 / 25%);
+@define-color thumbnail_bg_color #39393d;
+@define-color thumbnail_fg_color white;
+@define-color shade_color RGB(0 0 6 / 25%);
+@define-color scrollbar_outline_color RGB(0 0 12 / 95%);

@@ -1,0 +1,780 @@
+#!/usr/bin/env python3
+"""KWin session bridge and small NDJSON client for Quickshell.
+
+Only the daemon imports dbus-python/PyGObject. Protocol clients and unit tests
+work with the Python standard library. No command is passed through a shell.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import fcntl
+import logging
+import os
+from pathlib import Path
+import signal
+import socket
+import socketserver
+import stat
+import struct
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any
+
+from bridge_core import (
+    ACTION_TIMEOUT, BUS_NAME, DBUS_INTERFACE, KWIN_SERVICE, MAX_COMMAND_BYTES,
+    MAX_STATE_BYTES, OBJECT_PATH, PLUGIN_ID, ProtocolError, encode_json,
+    offline_state, parse_json, socket_path, validate_action, validate_snapshot,
+)
+
+LOG = logging.getLogger("macshell-plasma-bridge")
+
+
+@dataclass
+class PendingAction:
+    command: dict[str, Any]
+    request_id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    event: threading.Event = field(default_factory=threading.Event)
+    result: dict[str, Any] | None = None
+
+    def finish(self, result: dict[str, Any]) -> None:
+        if not self.event.is_set():
+            self.result = {**result, "requestId": self.request_id}
+            self.event.set()
+
+
+class BridgeServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+    request_queue_size = 16
+
+    def __init__(self, path: Path, app: Any):
+        self.app = app
+        super().__init__(str(path), BridgeHandler)
+
+
+class BridgeHandler(socketserver.StreamRequestHandler):
+    def handle(self) -> None:
+        app = self.server.app
+        consumer = None
+        try:
+            # The directory/socket are private too, but verify every accepted peer.
+            credentials = self.request.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+            _pid, uid, _gid = struct.unpack("3i", credentials)
+            if uid != os.getuid():
+                return
+            self.request.settimeout(10)
+            line = self.rfile.readline(MAX_COMMAND_BYTES + 1)
+            if not line.endswith(b"\n"):
+                raise ProtocolError("Request must end with a newline and fit the size limit")
+            request = parse_json(line)
+            operation = request.get("op")
+            if operation == "subscribe" and set(request) in ({"op"}, {"op", "appMenus"}):
+                if "appMenus" in request and type(request["appMenus"]) is not bool:
+                    raise ProtocolError("appMenus must be boolean")
+                closed = threading.Event()
+                if request.get("appMenus"):
+                    consumer = uuid.uuid4().hex
+                    app.GLib.idle_add(app.add_menu_consumer, consumer, self.request, closed)
+                self.request.settimeout(20)
+                sequence = -1
+                while not app.stopping and not closed.is_set():
+                    with app.condition:
+                        if sequence == app.state["sequence"]:
+                            app.condition.wait(timeout=15)
+                        if app.stopping or closed.is_set():
+                            break
+                        snapshot = app.state
+                        sequence = snapshot["sequence"]
+                    # A low-frequency copy of cached state is also a transport
+                    # heartbeat. It never scans KWin windows or wakes each frame.
+                    self.write(snapshot)
+            elif operation == "status" and set(request) == {"op"}:
+                self.write(app.status())
+            elif operation == "stop" and set(request) == {"op"}:
+                self.write({"ok": True, "status": "stopping"})
+                app.GLib.idle_add(app.shutdown)
+            elif operation == "action" and set(request) == {"op", "command"}:
+                pending = PendingAction(validate_action(request["command"]))
+                app.GLib.idle_add(app.queue_action, pending)
+                if not pending.event.wait(ACTION_TIMEOUT):
+                    app.GLib.idle_add(app.cancel_action, pending.request_id)
+                    self.write({"ok": False, "requestId": pending.request_id,
+                                "error": "KWin action timed out. It may still complete. The request was not retried."})
+                else:
+                    self.write(pending.result)
+            elif operation == "appmenu" and set(request) == {"op", "command"}:
+                if not isinstance(request["command"], dict):
+                    raise ProtocolError("Application menu command must be an object")
+                pending = PendingAction(request["command"])
+                app.GLib.idle_add(app.appmenu.request, pending)
+                if pending.event.wait(7): self.write(pending.result)
+                else: self.write({"ok": False, "error": "Application menu timed out"})
+            else:
+                raise ProtocolError("Unknown socket operation or unexpected field")
+        except ProtocolError as error:
+            with contextlib.suppress(OSError):
+                self.write({"ok": False, "error": str(error)})
+        except (BrokenPipeError, ConnectionError, TimeoutError, OSError):
+            pass
+        finally:
+            if consumer:
+                app.GLib.idle_add(app.remove_menu_consumer, consumer)
+
+    def write(self, value: Any) -> None:
+        self.wfile.write((encode_json(value) + "\n").encode("utf-8"))
+        self.wfile.flush()
+
+
+from appmenu import AppMenu
+
+
+class BridgeApplication:
+    def __init__(self, bus: Any, GLib: Any, dbus: Any, script: Path):
+        self.bus, self.GLib, self.dbus, self.script = bus, GLib, dbus, script
+        self.loop = GLib.MainLoop()
+        self.condition = threading.Condition()
+        self.state = offline_state()
+        self.last_snapshot = ""
+        self.last_seen = 0.0
+        self.last_action_poll = 0.0
+        self.started = time.monotonic()
+        self.kwin_owner = ""
+        self.script_loaded = False
+        self.stopping = False
+        self.next_reply = None
+        self.next_timeout = 0
+        self.pending: dict[str, PendingAction] = {}
+        self.queue: deque[str] = deque()
+        self.retry_timer = 0
+        self.server = None
+        self.menu_consumers = {}
+        self.menu_view_name = None
+        self.native_blur_available = False
+        self.appmenu = AppMenu(self)
+        self.screen_locked = True
+        self.screensaver_owner = ""
+        self.lock_generation = 0
+        self.notification_owner = ""
+        self.notification_generation = 0
+        self.notification_state = {"notificationAvailable": False,
+                                   "notificationsInhibited": False,
+                                   "notificationError": "Native notification service unavailable"}
+        self.state.update(self.notification_state)
+
+    def add_menu_consumer(self, key, connection, closed):
+        try:
+            if self.stopping: return False
+            if connection.fileno() < 0: raise OSError("Menu subscriber disconnected")
+            # IO_IN catches a peer's FIN immediately even without a state event.
+            def disconnected(source, condition):
+                if condition & (self.GLib.IO_HUP | self.GLib.IO_ERR | self.GLib.IO_NVAL):
+                    self.remove_menu_consumer(key, from_watch=True)
+                    return False
+                try:
+                    if connection.recv(1, socket.MSG_PEEK | socket.MSG_DONTWAIT) == b"":
+                        self.remove_menu_consumer(key, from_watch=True)
+                        return False
+                except (OSError, ValueError):
+                    self.remove_menu_consumer(key, from_watch=True)
+                    return False
+                # Subscribers only read; unexpected client data closes the lease.
+                self.remove_menu_consumer(key, from_watch=True)
+                return False
+            watch = self.GLib.io_add_watch(connection.fileno(), self.GLib.IO_IN | self.GLib.IO_HUP | self.GLib.IO_ERR | self.GLib.IO_NVAL, disconnected)
+            self.menu_consumers[key] = (watch, closed)
+            if self.menu_view_name is None:
+                self.menu_view_name = self.dbus.service.BusName("org.kde.kappmenuview", bus=self.bus,
+                                                               allow_replacement=False, do_not_queue=False)
+        except Exception as error:
+            LOG.warning("Application menu view unavailable: %s", error)
+            self.remove_menu_consumer(key)
+            closed.set()
+        return False
+
+    def remove_menu_consumer(self, key, from_watch=False):
+        entry = self.menu_consumers.pop(key, None)
+        if entry:
+            watch, closed = entry
+            if not from_watch: self.GLib.source_remove(watch)
+            closed.set()
+            with self.condition: self.condition.notify_all()
+        if not self.menu_consumers and self.menu_view_name is not None:
+            self.bus.release_name("org.kde.kappmenuview")
+            self.menu_view_name = None
+        return False
+
+    def publish_lock(self, locked=True):
+        self.screen_locked = bool(locked)
+        with self.condition:
+            self.state = {**self.state, "screenLocked": self.screen_locked,
+                          "sequence": self.state["sequence"] + 1}
+            self.condition.notify_all()
+
+    def watch_lock(self):
+        self.bus.add_signal_receiver(self.lock_owner_changed, signal_name="NameOwnerChanged",
+                                    dbus_interface="org.freedesktop.DBus", arg0="org.freedesktop.ScreenSaver")
+        self.bus.add_signal_receiver(self.lock_changed, signal_name="ActiveChanged",
+                                    dbus_interface="org.freedesktop.ScreenSaver", path="/ScreenSaver", sender_keyword="sender")
+        self.lock_owner_changed("org.freedesktop.ScreenSaver", "", "")
+
+    def lock_changed(self, active, sender=None):
+        if self.screensaver_owner and str(sender) == self.screensaver_owner:
+            self.lock_generation += 1
+            self.publish_lock(active)
+
+    def lock_owner_changed(self, name, previous, current):
+        self.lock_generation += 1
+        generation = self.lock_generation
+        self.publish_lock(True)
+        self.screensaver_owner = ""
+        try:
+            owner = str(self.bus.get_name_owner("org.freedesktop.ScreenSaver"))
+            self.screensaver_owner = owner
+            self.bus.call_async(owner, "/ScreenSaver", "org.freedesktop.ScreenSaver", "GetActive", "", (),
+                reply_handler=lambda active: self.publish_lock(active) if self.screensaver_owner == owner and self.lock_generation == generation else None,
+                error_handler=lambda error: self.publish_lock(True) if self.lock_generation == generation else None, timeout=2)
+        except Exception:
+            pass
+
+    def publish_notifications(self, available=False, inhibited=False, error="Native notification service unavailable"):
+        self.notification_state = {"notificationAvailable": bool(available),
+                                   "notificationsInhibited": bool(inhibited) if available else False,
+                                   "notificationError": error}
+        with self.condition:
+            self.state = {**self.state, **self.notification_state,
+                          "sequence": self.state["sequence"] + 1}
+            self.condition.notify_all()
+
+    def watch_notifications(self):
+        self.bus.add_signal_receiver(self.notification_owner_changed, signal_name="NameOwnerChanged",
+                                    dbus_interface="org.freedesktop.DBus", bus_name="org.freedesktop.DBus",
+                                    arg0="org.freedesktop.Notifications")
+        self.bus.add_signal_receiver(self.notification_properties_changed, signal_name="PropertiesChanged",
+                                    dbus_interface="org.freedesktop.DBus.Properties",
+                                    path="/org/freedesktop/Notifications", sender_keyword="sender")
+        try:
+            owner = str(self.bus.get_name_owner("org.freedesktop.Notifications"))
+        except Exception:
+            owner = ""
+        self.notification_owner_changed("org.freedesktop.Notifications", "", owner)
+
+    def notification_owner_changed(self, name, previous, current):
+        self.notification_generation += 1
+        self.notification_owner = str(current)
+        self.publish_notifications()
+        if self.notification_owner:
+            self.query_notifications()
+
+    def accept_notification_value(self, value):
+        if not isinstance(value, (bool, self.dbus.Boolean)):
+            self.publish_notifications(error="Native notification inhibition property is not supported")
+            return
+        self.publish_notifications(True, bool(value), "")
+
+    def query_notifications(self):
+        self.notification_generation += 1
+        generation, owner = self.notification_generation, self.notification_owner
+        if not owner:
+            return
+        def current():
+            return self.notification_owner == owner and self.notification_generation == generation
+        def failed(error):
+            if current():
+                self.publish_notifications(error="Could not read native notification inhibition")
+        try:
+            self.bus.call_async(owner, "/org/freedesktop/Notifications", "org.freedesktop.DBus.Properties",
+                                "Get", "ss", ("org.freedesktop.Notifications", "Inhibited"),
+                                reply_handler=lambda value: self.accept_notification_value(value) if current() else None,
+                                error_handler=failed, timeout=2)
+        except Exception as error:
+            failed(error)
+
+    def notification_properties_changed(self, interface, changed, invalidated, sender=None):
+        if (not self.notification_owner or str(sender) != self.notification_owner
+                or str(interface) != "org.freedesktop.Notifications"):
+            return
+        if "Inhibited" in changed:
+            self.notification_generation += 1
+            self.accept_notification_value(changed["Inhibited"])
+        elif "Inhibited" in invalidated:
+            self.publish_notifications(error="Refreshing native notification inhibition")
+            self.query_notifications()
+
+    def refresh_renderer(self) -> None:
+        # Reuse the five-second health check; no capture, subprocess or frame timer.
+        try:
+            available = bool(self.bus.call_blocking(KWIN_SERVICE, "/Effects", "org.kde.kwin.Effects", "isEffectLoaded", "s", ("blur",), timeout=1))
+        except Exception:
+            available = False
+        if available == self.native_blur_available:
+            return
+        self.native_blur_available = available
+        self.last_snapshot = ""
+        with self.condition:
+            self.state = {**self.state, "sequence": self.state["sequence"] + 1,
+                          "capabilities": {**self.state.get("capabilities", {}), "nativeBlurAvailable": available}}
+            self.condition.notify_all()
+
+    def spotlight_toggle(self) -> None:
+        # Lock state is queried at invocation time. Fail closed on D-Bus errors.
+        try:
+            locked = self.bus.call_blocking("org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.ScreenSaver", "GetActive", "", ())
+            if not locked:
+                qs = os.environ.get("MACSHELL_PLASMA_QS_EXECUTABLE", "")
+                qml = os.environ.get("MACSHELL_PLASMA_QML_DIR", "")
+                if Path(qs).is_absolute() and Path(qml).is_absolute():
+                    command = [qs, "--path", qml, "ipc", "call", "spotlight", "toggle"]
+                else:
+                    # Standalone bridge use retains its launcher compatibility.
+                    launcher = Path(__file__).resolve().parent.parent / "packaging/macshell_plasma.py"
+                    command = [sys.executable, str(launcher), "ipc", "spotlight", "toggle"]
+                subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception as error:
+            LOG.warning("Spotlight shortcut inhibited: %s", error)
+
+    def glass_fallback(self) -> None:
+        """Instant emergency fallback to Native Blur (Balanced) via Ctrl+Alt+Shift+G."""
+        try:
+            import json
+            config_root = Path(os.environ.get(
+                "MACSHELL_PLASMA_CONFIG_DIR",
+                str(Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "macshell-plasma"),
+            ))
+            glass_file = config_root / "glass.json"
+            data: dict[str, Any] = {}
+            if glass_file.is_file():
+                try:
+                    loaded = json.loads(glass_file.read_text())
+                    if isinstance(loaded, dict):
+                        data = loaded
+                except (OSError, ValueError):
+                    data = {}
+            data["renderer"] = "native"
+            data["profile"] = "balanced"
+            glass_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = glass_file.with_suffix(".fallback.tmp")
+            tmp.write_text(json.dumps(data))
+            tmp.replace(glass_file)
+            qs = os.environ.get("MACSHELL_PLASMA_QS_EXECUTABLE", "")
+            qml = os.environ.get("MACSHELL_PLASMA_QML_DIR", "")
+            if Path(qs).is_absolute() and Path(qml).is_absolute():
+                command = [qs, "--path", qml, "ipc", "call", "visuals", "fallback"]
+            else:
+                launcher = Path(__file__).resolve().parent.parent / "packaging/macshell_plasma.py"
+                command = [sys.executable, str(launcher), "ipc", "visuals", "fallback"]
+            subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception as error:
+            LOG.warning("Glass fallback failed: %s", error)
+
+    def status(self) -> dict[str, Any]:
+        with self.condition:
+            return {"ok": True, "ready": self.state["ready"], "connected": self.state["connected"],
+                    "error": self.state["error"], "pid": os.getpid(), "schemaVersion": 1,
+                    "uptimeSeconds": round(time.monotonic() - self.started, 1),
+                    "scriptPath": str(self.script)}
+
+    def publish_state(self, raw: str) -> None:
+        snapshot = validate_snapshot(raw)
+        snapshot["appMenuRevision"] = self.appmenu.revision
+        snapshot["screenLocked"] = self.screen_locked
+        snapshot.update(self.notification_state)
+        snapshot["capabilities"] = {**snapshot.get("capabilities", {}), "nativeBlurAvailable": self.native_blur_available}
+        self.last_seen = time.monotonic()
+        canonical = encode_json(snapshot)
+        if canonical == self.last_snapshot:
+            return
+        self.last_snapshot = canonical
+        with self.condition:
+            snapshot["sequence"] = self.state["sequence"] + 1
+            snapshot["receivedAt"] = time.time()
+            self.state = snapshot
+            self.condition.notify_all()
+
+    def set_offline(self, reason: str) -> None:
+        self.last_snapshot = ""
+        with self.condition:
+            snapshot = offline_state(reason)
+            snapshot["sequence"] = self.state["sequence"] + 1
+            self.state = snapshot
+            self.condition.notify_all()
+        for pending in self.pending.values():
+            pending.finish({"ok": False, "error": reason})
+        self.pending.clear()
+        self.queue.clear()
+
+    def require_kwin(self, sender: str) -> None:
+        if not self.kwin_owner or str(sender) != self.kwin_owner:
+            raise self.dbus.exceptions.DBusException(
+                "Only the current KWin process can use this endpoint",
+                name=BUS_NAME + ".AccessDenied")
+
+    def queue_action(self, pending: PendingAction) -> bool:
+        if self.stopping or not self.state["ready"]:
+            pending.finish({"ok": False, "error": self.state["error"] or "KWin is not ready"})
+        elif len(self.pending) >= 64:
+            pending.finish({"ok": False, "error": "KWin action queue is full"})
+        else:
+            self.pending[pending.request_id] = pending
+            self.queue.append(pending.request_id)
+            self.deliver_next()
+        return False
+
+    def cancel_action(self, request_id: str) -> bool:
+        self.pending.pop(request_id, None)
+        return False
+
+    def complete(self, request_id: str, raw: str) -> None:
+        result = parse_json(raw)
+        if type(result.get("ok")) is not bool:
+            raise ProtocolError("Invalid KWin action response")
+        self.last_seen = time.monotonic()
+        pending = self.pending.pop(request_id, None)
+        if pending:
+            pending.finish(result)
+
+    def next_action(self, reply: Any) -> None:
+        self.last_seen = time.monotonic()
+        self.last_action_poll = self.last_seen
+        self.finish_waiter({})
+        self.next_reply = reply
+        self.next_timeout = self.GLib.timeout_add_seconds(10, self.waiter_timeout)
+        self.deliver_next()
+
+    def waiter_timeout(self) -> bool:
+        self.next_timeout = 0
+        self.finish_waiter({})
+        return False
+
+    def finish_waiter(self, message: dict[str, Any]) -> None:
+        if self.next_timeout:
+            self.GLib.source_remove(self.next_timeout)
+            self.next_timeout = 0
+        callback, self.next_reply = self.next_reply, None
+        if callback:
+            with contextlib.suppress(Exception):
+                callback(encode_json(message))
+
+    def deliver_next(self) -> None:
+        if not self.next_reply:
+            return
+        while self.queue:
+            request_id = self.queue.popleft()
+            pending = self.pending.get(request_id)
+            if pending:
+                self.finish_waiter({"requestId": request_id, "command": pending.command})
+                return
+
+    def owner_changed(self, name: str, previous: str, current: str) -> None:
+        if str(name) != KWIN_SERVICE or self.stopping:
+            return
+        self.kwin_owner = str(current)
+        self.script_loaded = False
+        self.finish_waiter({})
+        self.set_offline("KWin restarted" if current else "Waiting for KWin")
+        if current:
+            self.schedule_load(200)
+
+    def schedule_load(self, delay_ms: int = 1500) -> None:
+        if self.retry_timer or self.stopping:
+            return
+        self.retry_timer = self.GLib.timeout_add(delay_ms, self.load_script)
+
+    def load_script(self) -> bool:
+        self.retry_timer = 0
+        if self.stopping:
+            return False
+        try:
+            self.kwin_owner = str(self.bus.get_name_owner(KWIN_SERVICE))
+            self.refresh_renderer()
+            obj = self.bus.get_object(KWIN_SERVICE, "/Scripting", introspect=False)
+            scripting = self.dbus.Interface(obj, "org.kde.kwin.Scripting")
+            # unloadScript uses deleteLater. Loading immediately in the same event
+            # turn can still find the old plugin, so finish in another GLib turn.
+            scripting.unloadScript(PLUGIN_ID, timeout=3)
+            self.GLib.timeout_add(100, self.finish_loading, self.kwin_owner)
+        except self.dbus.DBusException as error:
+            self.set_offline("Waiting for KWin scripting: " + str(error))
+            self.schedule_load(2000)
+        return False
+
+    def finish_loading(self, expected_owner: str) -> bool:
+        if self.stopping or expected_owner != self.kwin_owner:
+            return False
+        try:
+            obj = self.bus.get_object(KWIN_SERVICE, "/Scripting", introspect=False)
+            scripting = self.dbus.Interface(obj, "org.kde.kwin.Scripting")
+            script_id = int(scripting.loadScript(str(self.script), PLUGIN_ID, timeout=3))
+            if script_id < 0:
+                raise RuntimeError("KWin has not unloaded the previous bridge script yet")
+            script_obj = self.bus.get_object(KWIN_SERVICE, f"/Scripting/Script{script_id}", introspect=False)
+            self.dbus.Interface(script_obj, "org.kde.kwin.Script").run(timeout=3)
+            self.script_loaded = True
+            self.last_seen = time.monotonic()
+            self.last_action_poll = self.last_seen
+            LOG.info("Loaded KWin bridge script %s", script_id)
+            self.sync_kde_csd()
+            self.GLib.timeout_add(2500, self.sync_kde_csd)
+        except (self.dbus.DBusException, RuntimeError) as error:
+            self.set_offline("Unable to load KWin script: " + str(error))
+            self.schedule_load(2000)
+        return False
+
+    def sync_kde_csd(self) -> bool:
+        if self.stopping:
+            return False
+        desktops = os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":")
+        if "KDE" not in desktops or os.environ.get("MACSHELL_NESTED_REFRACTION") == "1" or os.environ.get("WAYLAND_DISPLAY") == "macshell-refraction-nested":
+            return False
+        helper = Path(__file__).resolve().parent.parent / "integrations/csd.py"
+        if helper.is_file():
+            with contextlib.suppress(OSError):
+                subprocess.Popen([sys.executable, str(helper), "sync", "--auto-enable"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return False
+
+    def check_health(self) -> bool:
+        if self.stopping:
+            return False
+        self.refresh_renderer()
+        if self.script_loaded and time.monotonic() - self.last_action_poll > 30:
+            LOG.warning("KWin bridge stopped responding. Reloading its script.")
+            self.script_loaded = False
+            self.set_offline("KWin bridge heartbeat expired")
+            self.schedule_load(100)
+        return True
+
+    def shutdown(self) -> bool:
+        if self.stopping:
+            return False
+        self.stopping = True
+        for key in list(self.menu_consumers): self.remove_menu_consumer(key)
+        self.set_offline("Bridge stopped")
+        self.finish_waiter({})
+        try:
+            if self.kwin_owner and str(self.bus.get_name_owner(KWIN_SERVICE)) == self.kwin_owner:
+                obj = self.bus.get_object(KWIN_SERVICE, "/Scripting", introspect=False)
+                self.dbus.Interface(obj, "org.kde.kwin.Scripting").unloadScript(PLUGIN_ID, timeout=2)
+        except self.dbus.DBusException:
+            pass
+        self.loop.quit()
+        return False
+
+
+def private_socket_directory(path: Path) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = path.parent.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
+        raise ProtocolError("The bridge socket directory must be owned by you with permissions 0700")
+
+
+def install_shutdown_handlers(GLib: Any, shutdown: Any) -> None:
+    """Use the Unix namespace when available, retaining older GLib support."""
+    try:
+        import gi
+        gi.require_version("GLibUnix", "2.0")
+        from gi.repository import GLibUnix
+        signal_add = GLibUnix.signal_add
+    except (ImportError, ValueError):
+        # Older GLib installations have no separate GLibUnix typelib.
+        signal_add = GLib.unix_signal_add
+
+    def on_signal(*_user_data: Any) -> bool:
+        return shutdown()
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal_add(GLib.PRIORITY_DEFAULT, sig, on_signal)
+
+
+def run_daemon(args: argparse.Namespace) -> int:
+    try:
+        import dbus
+        import dbus.service
+        from dbus.mainloop.glib import DBusGMainLoop
+        from gi.repository import GLib
+    except ImportError as error:
+        raise ProtocolError("Daemon dependencies missing. Install python-dbus and python-gobject on EndeavourOS.") from error
+
+    path = socket_path()
+    private_socket_directory(path)
+    script = Path(args.script).expanduser().resolve() if args.script else Path(__file__).resolve().parent.parent / "kwin" / "main.js"
+    if not script.is_file():
+        raise ProtocolError(f"KWin script not found: {script}")
+    if os.environ.get("XDG_SESSION_TYPE") != "wayland":
+        raise ProtocolError("Start the bridge inside a Plasma Wayland session (XDG_SESSION_TYPE=wayland)")
+    lock_path = path.with_suffix(path.suffix + ".lock")
+    lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(lock_fd, "w") as lock:
+        info = os.fstat(lock.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            raise ProtocolError("Invalid bridge lock file")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ProtocolError("A MacShell Plasma bridge already uses this socket") from error
+        if path.exists() or path.is_symlink():
+            info = path.lstat()
+            if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.getuid():
+                raise ProtocolError("Refusing to replace a non-socket path")
+            path.unlink()
+        DBusGMainLoop(set_as_default=True)
+        bus = dbus.SessionBus()
+        try:
+            name = dbus.service.BusName(BUS_NAME, bus=bus, do_not_queue=True)
+        except dbus.DBusException as error:
+            raise ProtocolError("Another MacShell Plasma bridge owns the D-Bus name") from error
+        app = BridgeApplication(bus, GLib, dbus, script)
+        app.watch_lock()
+        app.watch_notifications()
+
+
+        class Endpoint(dbus.service.Object):
+            @dbus.service.method(DBUS_INTERFACE, in_signature="", out_signature="", sender_keyword="sender")
+            def SpotlightToggle(self, sender=None):
+                app.require_kwin(sender)
+                app.spotlight_toggle()
+
+            @dbus.service.method(DBUS_INTERFACE, in_signature="", out_signature="", sender_keyword="sender")
+            def GlassFallback(self, sender=None):
+                app.require_kwin(sender)
+                app.glass_fallback()
+
+            @dbus.service.method(DBUS_INTERFACE, in_signature="s", out_signature="", sender_keyword="sender")
+            def PublishState(self, raw, sender=None):
+                app.require_kwin(sender)
+                app.publish_state(str(raw))
+
+            @dbus.service.method(DBUS_INTERFACE, in_signature="s", out_signature="", sender_keyword="sender")
+            def ReportError(self, message, sender=None):
+                app.require_kwin(sender)
+                app.set_offline(str(message)[:4096])
+
+            @dbus.service.method(DBUS_INTERFACE, in_signature="", out_signature="s",
+                                 async_callbacks=("reply_handler", "error_handler"), sender_keyword="sender")
+            def NextAction(self, reply_handler, error_handler, sender=None):
+                try:
+                    app.require_kwin(sender)
+                    app.next_action(reply_handler)
+                except Exception as error:
+                    error_handler(error)
+
+            @dbus.service.method(DBUS_INTERFACE, in_signature="ss", out_signature="", sender_keyword="sender")
+            def Complete(self, request_id, raw, sender=None):
+                app.require_kwin(sender)
+                app.complete(str(request_id), str(raw))
+
+        endpoint = Endpoint(name, OBJECT_PATH)
+        bus.add_signal_receiver(app.owner_changed, signal_name="NameOwnerChanged",
+                                dbus_interface="org.freedesktop.DBus", arg0=KWIN_SERVICE)
+        old_umask = os.umask(0o077)
+        try:
+            server = BridgeServer(path, app)
+        finally:
+            os.umask(old_umask)
+        os.chmod(path, 0o600)
+        app.server = server
+        worker = threading.Thread(target=server.serve_forever, name="macshell-socket", daemon=True)
+        worker.start()
+        install_shutdown_handlers(GLib, app.shutdown)
+        GLib.timeout_add_seconds(5, app.check_health)
+        app.schedule_load(1)
+        LOG.info("Listening on %s", path)
+        try:
+            app.loop.run()
+        finally:
+            app.shutdown()
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+            endpoint.remove_from_connection()
+            with contextlib.suppress(FileNotFoundError):
+                path.unlink()
+    return 0
+
+
+def send_request(request: dict[str, Any], timeout: float = 10) -> dict[str, Any]:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+        connection.settimeout(timeout)
+        connection.connect(str(socket_path()))
+        connection.sendall((encode_json(request) + "\n").encode("utf-8"))
+        with connection.makefile("rb") as incoming:
+            line = incoming.readline(MAX_STATE_BYTES + 1)
+            if not line.endswith(b"\n"):
+                raise ProtocolError("Bridge closed the connection before sending a complete response")
+            return parse_json(line, MAX_STATE_BYTES)
+
+
+def stream(app_menus: bool = False) -> int:
+    """Reconnect snapshots only. Never retry a window action implicitly."""
+    emitted_offline = False
+    while True:
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+                connection.settimeout(35)
+                connection.connect(str(socket_path()))
+                connection.sendall((encode_json({'op':'subscribe','appMenus':True} if app_menus else {'op':'subscribe'})+'\n').encode())
+                with connection.makefile("rb") as incoming:
+                    while True:
+                        line = incoming.readline(MAX_STATE_BYTES + 1)
+                        if not line or not line.endswith(b"\n"):
+                            raise ConnectionError("Bridge stream ended")
+                        snapshot = parse_json(line, MAX_STATE_BYTES)
+                        if snapshot.get("schemaVersion") != 1:
+                            raise ProtocolError("Unexpected bridge response")
+                        print(encode_json(snapshot), flush=True)
+                        emitted_offline = False
+        except BrokenPipeError:
+            return 0
+        except (OSError, ProtocolError) as error:
+            if not emitted_offline:
+                print(encode_json(offline_state(str(error))), flush=True)
+                emitted_offline = True
+            time.sleep(1)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verbose", action="store_true")
+    sub = parser.add_subparsers(dest="operation", required=True)
+    daemon = sub.add_parser("daemon", help="Run the session D-Bus service and transient KWin script")
+    daemon.add_argument("--script", help="Absolute path to kwin/main.js")
+    stream_parser = sub.add_parser("stream", help="Stream newline-delimited state JSON, reconnecting on bridge restart")
+    stream_parser.add_argument("--appmenus", action="store_true", help="Hold a menu-view lease only while this stream is connected")
+    action = sub.add_parser("action", help="Send one allowlisted JSON action and wait for KWin acknowledgement")
+    action.add_argument("json", help='Example: {"action":"focus","windowId":"..."}')
+    menu = sub.add_parser("appmenu", help="Bounded native application menu request")
+    menu.add_argument("json")
+    sub.add_parser("status", help="Print daemon status (exit 0 only when KWin state is ready)")
+    sub.add_parser("stop", help="Stop the daemon and unload its own KWin script")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
+                        format="%(name)s: %(levelname)s: %(message)s")
+    try:
+        if args.operation == "daemon":
+            return run_daemon(args)
+        if args.operation == "stream":
+            return stream(args.appmenus)
+        if args.operation == "appmenu":
+            response = send_request({"op": "appmenu", "command": parse_json(args.json)})
+        elif args.operation == "action":
+            response = send_request({"op": "action", "command": validate_action(parse_json(args.json))})
+        else:
+            response = send_request({"op": args.operation})
+        print(encode_json(response), flush=True)
+        if args.operation == "status":
+            return 0 if response.get("ready") else 1
+        return 0 if response.get("ok") else 1
+    except (KeyboardInterrupt, BrokenPipeError):
+        return 0
+    except (OSError, ProtocolError) as error:
+        print(encode_json({"ok": False, "ready": False, "error": str(error)}), flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

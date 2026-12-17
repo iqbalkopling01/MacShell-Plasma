@@ -1,0 +1,141 @@
+{
+  "scope": "Private actual MacShell immutable snapshot through genuine launcher and verified staged Qt6.12.1-matched Quickshell. Native Plasma clipboard applet, synthetic clipboard only, real Clock UI. No main-session acceptance claim.",
+  "runtime": {
+    "version": "Quickshell 0.3.2 built against Qt 6.12.1",
+    "binarySha256": "86923bc88f4fd8a16447d23448638f3be5e99a9afaa0db29ee9803e79b446285",
+    "verifiedThroughLauncherShellPid": true
+  },
+  "results": [
+    {
+      "test": "Native Meta opens Spotlight with autofocus",
+      "status": "PASS"
+    },
+    {
+      "test": "Spotlight native search typing and arrows",
+      "status": "PASS"
+    },
+    {
+      "test": "Spotlight native results rendered",
+      "status": "PASS"
+    },
+    {
+      "test": "Escape closes Spotlight and restores previous native window",
+      "status": "PASS"
+    },
+    {
+      "test": "Native Meta+Space toggles Spotlight",
+      "status": "PASS"
+    },
+    {
+      "test": "Enter activates native application result",
+      "status": "PASS"
+    },
+    {
+      "test": "Native Alt+Tab cycles owned application fixtures",
+      "status": "PASS"
+    },
+    {
+      "test": "Actual Dock Apps pointer opens Launchpad with autofocus",
+      "status": "PASS"
+    },
+    {
+      "test": "Launchpad typing and arrow navigation",
+      "status": "PASS"
+    },
+    {
+      "test": "Launchpad rendered",
+      "status": "PASS"
+    },
+    {
+      "test": "Launchpad Escape closes and restores native focus",
+      "status": "PASS"
+    },
+    {
+      "test": "Launchpad Enter launches native desktop entry",
+      "status": "PASS"
+    },
+    {
+      "test": "Actual pointer drag reorders pinned fixture",
+      "status": "PASS"
+    },
+    {
+      "test": "Native Print opens private Spectacle",
+      "status": "PASS"
+    },
+    {
+      "test": "Native Meta+V with real Plasma clipboard applet",
+      "status": "PASS",
+      "details": "Popup visually showed synthetic clipboard entry; Klipper D-Bus owner matched private Plasma PID."
+    },
+    {
+      "test": "MacShell native clipboard entry point",
+      "status": "PASS",
+      "details": "Existing service adapter opens Klipper; missing provider returned ok:false and nonzero exit, then real applet provider returned success."
+    },
+    {
+      "test": "Stopwatch Start",
+      "status": "PASS"
+    },
+    {
+      "test": "Stopwatch Stop preserves elapsed time",
+      "status": "PASS"
+    },
+    {
+      "test": "Stopwatch Reset",
+      "status": "PASS"
+    },
+    {
+      "test": "Timer Start: five minutes",
+      "status": "PASS"
+    },
+    {
+      "test": "Timer Pause keeps remaining time stable",
+      "status": "PASS"
+    },
+    {
+      "test": "Timer Resume",
+      "status": "PASS"
+    },
+    {
+      "test": "Timer Cancel resets duration without expiry or audio",
+      "status": "PASS"
+    },
+    {
+      "test": "About version corrected to 0.2.0 and fake coverage card absent",
+      "status": "PASS"
+    }
+  ],
+  "limitations": [
+    "Native shortcut rerun uses explicitly simulated unlocked ScreenSaver state in private --no-lockscreen KWin. Initial absent-owner guard correctly blocked Meta. This is not actual lock or authentication acceptance.",
+    "No alarm was added or triggered; timer canceled before expiry, audio/notification delivery not tested.",
+    "Main session, additional outputs and alternate UI scales remain separate acceptance."
+  ],
+  "sourceSha256": {
+    "MacShell/MacDock.qml": "6109d7df626375c8d093e2b105e5adc5030990d031c02db0da2a2447bd7b5d2c",
+    "MacShell/MacBar.qml": "fda6a5b21eaf6d130176bdc777fc348a8a3281e4ec4bb7c776533ca0ff2e8d73",
+    "MacShell/ClockApp.qml": "cf0c38aecbbd9c45cf311f492713458540e5a0c8de2ab104ae62f597238166a3",
+    "MacShell/Plasma/PlasmaBackend.qml": "cb55c9b2ca6c65ad9e1b61d3d2df77311dd3f980c5c16aaffff0605a59662901",
+    "packaging/macshell_plasma.py": "17e095a795c67b4c1e6ff7d704f37dd42805d9036628ada9f5f76b260e2b910a",
+    "packaging/quickshell_runtime.py": "35260a183188bb38fc4f9b9ebc788b4537d51269967ba6e5262bac50aa025253",
+    "integrations/plasma_services.py": "69458a0cde2e967347920ab2519d381a44f85a68e68fac673b0d018bcfdf710d",
+    "validation/clipboard-native-020.py": "8139b05d2b7d10ab7157a3362cee62810f5d87e22baee19e3c89cf181ff0e705",
+    "validation/spotlight-ui-020-check.py": "9c133984fb8cf7230c2ea82069e96b25f74a7e90ea2c117a2c35c9bbf37908fc"
+  },
+  "evidence": {
+    "clipboard": "validation/clipboard-clock-020/clipboard-results.json",
+    "clock": "validation/clipboard-clock-020/clock-results.json",
+    "nativeShortcuts": "validation/clipboard-clock-020/matched-shortcuts.json",
+    "images": [
+      "validation/clipboard-clock-020/clipboard-results.png",
+      "validation/clipboard-clock-020/clock-stopwatch.png",
+      "validation/clipboard-clock-020/clock-timer-running.png",
+      "validation/clipboard-clock-020/about-corrected.png"
+    ],
+    "availability": "Detailed artifacts are retained locally for review and are not part of the public source release."
+  },
+  "cleanup": {
+    "privateKWinExited": true,
+    "privatePlasmaExited": true,
+    "remainingPrivateProcesses": 0
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "scope": "Actual private MacShell through genuine launcher, matched Quickshell 0.3.2 / Qt 6.12.1, native Plasma 6.8.3 notification applet. No main-session acceptance claim.",
+  "implementation": "Optional native NotificationManager.Settings changes manual deadline; existing bridge reads owner-pinned effective Inhibited state. Plasma retains its notification server, popups, audio policy and history. No daemon, replacement server or polling was added.",
+  "results": [
+    {
+      "test": "Actual CC pointer enabled native effective DND",
+      "state": {
+        "dnd": true,
+        "dndManual": true,
+        "dndAvailable": true,
+        "dndBusy": false,
+        "dndStatus": "On"
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "Actual CC pointer disabled native effective DND",
+      "state": {
+        "dnd": false,
+        "dndManual": false,
+        "dndAvailable": true,
+        "dndBusy": false,
+        "dndStatus": "Off"
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "External native Settings change propagated True",
+      "state": {
+        "dnd": true,
+        "dndManual": true,
+        "dndAvailable": true,
+        "dndBusy": false,
+        "dndStatus": "On"
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "External native Settings change propagated False",
+      "state": {
+        "dnd": false,
+        "dndManual": false,
+        "dndAvailable": true,
+        "dndBusy": false,
+        "dndStatus": "Off"
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "Native application inhibition shown as Paused by Plasma; no false manual toggle",
+      "state": {
+        "dnd": true,
+        "dndManual": false,
+        "dndAvailable": true,
+        "dndBusy": false,
+        "dndStatus": "Paused by Plasma"
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "Native inhibition release updates effective state",
+      "state": {
+        "dnd": false,
+        "dndManual": false,
+        "dndAvailable": true,
+        "dndBusy": false,
+        "dndStatus": "Off"
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "Unwritable native config does not claim effective Off",
+      "state": {
+        "dnd": true,
+        "dndManual": true,
+        "dndAvailable": true,
+        "dndBusy": false,
+        "dndStatus": "KDE could not save Do Not Disturb."
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "Missing optional QML module disables DND without stopping actual shell",
+      "state": {
+        "dnd": false,
+        "dndManual": false,
+        "dndAvailable": false,
+        "dndBusy": false,
+        "dndStatus": "KDE notification controls are unavailable."
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "Final source pointer On and Off rerun",
+      "state": {
+        "dnd": false,
+        "dndManual": false,
+        "dndAvailable": true,
+        "dndBusy": false,
+        "dndStatus": "Off"
+      },
+      "status": "PASS"
+    }
+  ],
+  "initialServiceUnavailable": {
+    "status": "PASS",
+    "details": "Before adding the real native applet, actual CC state was unavailable and its tile disabled."
+  },
+  "nativeServiceOwnerLossUi": {
+    "status": "NOT TESTED",
+    "details": "Terminating owned plasmashell caused the genuine-launcher harness to exit because its required child disappeared; no post-loss UI observation is claimed. Separate bridge lifecycle tests cover owner loss."
+  },
+  "limitations": [
+    "Settings Focus switch uses the same native model but did not receive its own pointer acceptance.",
+    "Notification history applet activation and KCM fallback are source-traced, not new popup acceptance.",
+    "No popup delivery, notification audio, fullscreen/mirrored-display policy or main desktop acceptance is claimed.",
+    "Missing module was deliberately injected only into the private source copy, then restored.",
+    "Final caption-only change clarifies history/settings fallback; no behavior change and no separate screenshot after that wording edit."
+  ],
+  "pinnedSources": [
+    "https://github.com/KDE/plasma-workspace/blob/v6.8.3/applets/notifications/FullRepresentation.qml",
+    "https://github.com/KDE/plasma-workspace/blob/v6.8.3/applets/notifications/global/Globals.qml",
+    "https://github.com/KDE/plasma-workspace/blob/v6.8.3/libnotificationmanager/settings.cpp",
+    "https://github.com/KDE/plasma-workspace/blob/v6.8.3/libnotificationmanager/server_p.h"
+  ],
+  "installedPackage": "plasma-workspace 6.8.3-1",
+  "sourceSha256": {
+    "MacShell/MacBar.qml": "e5d3a6686162dc03360b53c4971842a237b4c83ce4c39780dc2f031bfcf697dc",
+    "MacShell/MacDock.qml": "678a24e7f6b3c169efd0a607bb7dfec74beb76ad0fea4a594de1f8cb74d38530",
+    "MacShell/Plasma/NativeDnd.qml": "70bffd28e0f8845e7526ecc96c5e61576eaeef388406213d4e79f3192cb68dff",
+    "MacShell/Plasma/NativeDndSettings.qml": "55093c2dd5171e921c84ca2c0db6ee08bbaac6df25e482577232673cc4596575",
+    "MacShell/Plasma/PlasmaBackend.qml": "da4bf62568951d34ef784d2f47867f0cd8532a1b58215f5aba7e4b17653ad71b",
+    "backend/macshell-plasma-bridge": "dd609ac3a09487934ed718fe1ba111ce71e05f2e51ac468fa54d31a1be95f8dc"
+  },
+  "testedSnapshotSha256": {
+    "MacShell/MacBar.qml": "e5d3a6686162dc03360b53c4971842a237b4c83ce4c39780dc2f031bfcf697dc",
+    "MacShell/MacDock.qml": "aa1fd1c357e43be5171d5bfc58a45e35401cb1d0bd52cbf54e6bd76aa7deb6fe",
+    "MacShell/Plasma/NativeDnd.qml": "70bffd28e0f8845e7526ecc96c5e61576eaeef388406213d4e79f3192cb68dff",
+    "MacShell/Plasma/NativeDndSettings.qml": "55093c2dd5171e921c84ca2c0db6ee08bbaac6df25e482577232673cc4596575",
+    "MacShell/Plasma/PlasmaBackend.qml": "da4bf62568951d34ef784d2f47867f0cd8532a1b58215f5aba7e4b17653ad71b",
+    "backend/macshell-plasma-bridge": "dd609ac3a09487934ed718fe1ba111ce71e05f2e51ac468fa54d31a1be95f8dc"
+  },
+  "evidence": "Detailed synthetic-only artifacts retained locally at validation/dnd-native-020; not included in public source release.",
+  "cleanup": {
+    "remainingPrivateProcesses": 0,
+    "mainSessionMutated": false
+  }
+}

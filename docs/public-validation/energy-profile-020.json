@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "scope": "Offscreen Qt executes production Energy Mode response body; native process behavior tested separately with fake command; no system power changes",
+  "checks": [
+    {
+      "case": "confirmed",
+      "profile": "power-saver",
+      "errorShown": false,
+      "status": "PASS"
+    },
+    {
+      "case": "denied",
+      "profile": "balanced",
+      "errorShown": true,
+      "status": "PASS"
+    },
+    {
+      "case": "unavailable",
+      "profile": "",
+      "errorShown": true,
+      "status": "PASS"
+    },
+    {
+      "case": "malformed",
+      "profile": "",
+      "errorShown": true,
+      "status": "PASS"
+    }
+  ],
+  "sourceSha256": "f821eb2059bfbfda55bb55cad3d2ce17980ccb9ae07f3b048d8f0855b2e7fb46"
+}

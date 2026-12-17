@@ -1,0 +1,1471 @@
+{
+  "schema": 1,
+  "scope": "Private nested compositor comparison; no main-session or real-game claim",
+  "protocol": {
+    "secondsPerSample": 10,
+    "repetitions": 3,
+    "initialWarmupSeconds": 3,
+    "scenarioWarmupSeconds": 2,
+    "order": "baseline then final; fixed scenario order, not randomized",
+    "input": "20 Hz sinusoidal pointer sweep in dock-hover only",
+    "geometry": "1280x720, scale 1; same default Dock cells",
+    "runtimeSha256": "86923bc88f4fd8a16447d23448638f3be5e99a9afaa0db29ee9803e79b446285",
+    "effectSha256": "14fbd7c5d2139dbd2a3c93286f04f63cdd4858eeeaf7069bbe311ba222b9b08f",
+    "baselineCommit": "669932a9349b19aac9124a413f1b8a3e9348a95d",
+    "driverSha256": "20c77d71b23c045bd24938e06b3bf2b1edb31e308d1ce8de7b356ff30215ddf5",
+    "finalCommit": "3a214e858f2080528c252e3766fa566900da41df"
+  },
+  "runs": {
+    "baseline": {
+      "measurementSha256": "2f2b7df326aedbf0065175e25bfdafd2c379ea092352455539db17c163722b7b",
+      "snapshotManifestSha256": "bb691f97f74eec8d5994443bef2115b1c6295268fe5bd75d0dd5ca7c53f7045c",
+      "scenarios": {
+        "idle": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.00016678099928,
+            "min": 10.00013858300008,
+            "max": 10.000202310000532
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.09999861418920418,
+                "min": 0.09999797694092319,
+                "max": 0.1999966644356453
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 209.6494140625,
+                "min": 199.9306640625,
+                "max": 212.5087890625
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.2999949966534679,
+                "min": 0.2999939308227696,
+                "max": 0.2999958425676125
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 17.1328125,
+                "min": 17.12109375,
+                "max": 17.13671875
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 101.7021484375,
+                "min": 101.7021484375,
+                "max": 106.18359375
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.3999944567568167,
+                "min": 0.3999933288712906,
+                "max": 0.49998988470461597
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 143.173828125,
+                "min": 143.1435546875,
+                "max": 143.1953125
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "meanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "p95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "p99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "gpuDrawMeanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "effectiveRenderer": [
+            "native",
+            "native",
+            "native"
+          ]
+        },
+        "moving-backdrop": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.000128538000354,
+            "min": 10.000125813998238,
+            "max": 10.000129449999804
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.09999874187584658,
+                "min": 0.09999871463651827,
+                "max": 0.1999974110335181
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 209.6494140625,
+                "min": 199.9619140625,
+                "max": 212.5087890625
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 5.799925448918059,
+                "min": 5.399932061295715,
+                "max": 6.199919742039061
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.09999874187584658
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 17.1328125,
+                "min": 17.12109375,
+                "max": 17.13671875
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 3.299957583005103,
+                "min": 3.1999597400270905,
+                "max": 3.4999546930865666
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 101.7021484375,
+                "min": 101.6982421875,
+                "max": 101.78515625
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.4999935275837952,
+                "min": 0.3999949675033863,
+                "max": 0.49999357318259136
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 143.173828125,
+                "min": 143.1435546875,
+                "max": 143.1953125
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 602,
+              "min": 597,
+              "max": 603
+            },
+            "meanNs": {
+              "n": 3,
+              "median": 16688882,
+              "min": 16661212,
+              "max": 16800735
+            },
+            "p95Ns": {
+              "n": 3,
+              "median": 16672000,
+              "min": 16672000,
+              "max": 16672000
+            },
+            "p99Ns": {
+              "n": 3,
+              "median": 16674000,
+              "min": 16674000,
+              "max": 16675000
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "gpuDrawMeanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "effectiveRenderer": [
+            "native",
+            "native",
+            "native"
+          ]
+        },
+        "dock-hover": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.000551977000214,
+            "min": 10.000422763001552,
+            "max": 10.000623373000053
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 21.998785717625125,
+                "min": 21.599086870520384,
+                "max": 22.29860996486092
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 210.8232421875,
+                "min": 203.9931640625,
+                "max": 215.2236328125
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 7.399538732734117,
+                "min": 6.899708305860678,
+                "max": 7.499586040099474
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.09999577254870548
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 17.126953125,
+                "min": 17.12109375,
+                "max": 17.13671875
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 101.7060546875,
+                "min": 101.7021484375,
+                "max": 101.7919921875
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.3999830901948219,
+                "min": 0.39997506663427657,
+                "max": 0.4999724026732983
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 143.193359375,
+                "min": 143.142578125,
+                "max": 143.1953125
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 596,
+              "min": 589,
+              "max": 598
+            },
+            "meanNs": {
+              "n": 3,
+              "median": 16856890,
+              "min": 16772652,
+              "max": 17028938
+            },
+            "p95Ns": {
+              "n": 3,
+              "median": 16672000,
+              "min": 16671000,
+              "max": 16672000
+            },
+            "p99Ns": {
+              "n": 3,
+              "median": 33322000,
+              "min": 16675000,
+              "max": 33323000
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "gpuDrawMeanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "effectiveRenderer": [
+            "native",
+            "native",
+            "native"
+          ]
+        },
+        "control-center": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.00013092699919,
+            "min": 10.00012571699881,
+            "max": 10.000137048000397
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.09999874284581647,
+                "min": 0.09999862953877793,
+                "max": 0.1999973814942995
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 208.966796875,
+                "min": 206.888671875,
+                "max": 211.298828125
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.19999748569163295,
+                "min": 0.19999725907755586,
+                "max": 0.29999607224144925
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 17.1328125,
+                "min": 17.125,
+                "max": 17.140625
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 101.7109375,
+                "min": 101.703125,
+                "max": 101.79296875
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.399994762988599,
+                "min": 0.3999945181551117,
+                "max": 0.3999949713832659
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 143.1962890625,
+                "min": 143.1435546875,
+                "max": 143.1962890625
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "meanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "p95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "p99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "gpuDrawMeanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "effectiveRenderer": [
+            "native",
+            "native",
+            "native"
+          ]
+        },
+        "moving-backdrop-gaming": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.000133678000566,
+            "min": 10.00012533699919,
+            "max": 10.000135274000058
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.19999732647572782,
+                "min": 0.19999729455659646,
+                "max": 0.2999962399371518
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 214.400390625,
+                "min": 209.216796875,
+                "max": 215.048828125
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 3.2999586393086697,
+                "min": 3.099958560373781,
+                "max": 3.3999540074621395
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.09999866323786391
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 17.1328125,
+                "min": 17.125,
+                "max": 17.140625
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 4.39994485241156,
+                "min": 3.7999492030388287,
+                "max": 4.49993912752342
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 101.72265625,
+                "min": 101.71875,
+                "max": 101.76953125
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.3999945891131929,
+                "min": 0.2999959897135917,
+                "max": 0.3999949865828691
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 143.1962890625,
+                "min": 143.1435546875,
+                "max": 143.1962890625
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 602,
+              "min": 601,
+              "max": 602
+            },
+            "meanNs": {
+              "n": 3,
+              "median": 16661212,
+              "min": 16661200,
+              "max": 16688941
+            },
+            "p95Ns": {
+              "n": 3,
+              "median": 16671000,
+              "min": 16669000,
+              "max": 16671000
+            },
+            "p99Ns": {
+              "n": 3,
+              "median": 16674000,
+              "min": 16673000,
+              "max": 16675000
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "gpuDrawMeanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "effectiveRenderer": [
+            "translucent",
+            "translucent",
+            "translucent"
+          ]
+        }
+      }
+    },
+    "final": {
+      "measurementSha256": "0d938d4f650c7f7901d0f7056b97bd05855428b7468df2369aee1389671e2a24",
+      "snapshotManifestSha256": "dcf22a90c2e3dcc96d21f9bf4123cb434c7a65ba34277547a969192f56463887",
+      "scenarios": {
+        "idle": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.000173514999915,
+            "min": 10.000103951999336,
+            "max": 10.00019881100161
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.09999896049081256,
+                "min": 0.09999801192950893,
+                "max": 0.19999652976021556
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 206.8994140625,
+                "min": 199.40234375,
+                "max": 209.1357421875
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.1999979209816251,
+                "min": 0.19999602385901785,
+                "max": 0.29999479464032336
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 18.126953125,
+                "min": 18.1181640625,
+                "max": 18.142578125
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 78.658203125,
+                "min": 78.6484375,
+                "max": 79.4296875
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.3999958419632502,
+                "min": 0.3999930595204311,
+                "max": 0.4999900596475446
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 154.4423828125,
+                "min": 154.4130859375,
+                "max": 154.9150390625
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "meanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "p95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "p99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "gpuDrawMeanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "effectiveRenderer": [
+            "native",
+            "native",
+            "native"
+          ]
+        },
+        "moving-backdrop": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.000109006999992,
+            "min": 10.000074625997513,
+            "max": 10.00011833300232
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.09999890994188247,
+                "min": 0.09999881668397934,
+                "max": 0.19999850749118772
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 206.4296875,
+                "min": 199.4560546875,
+                "max": 209.1318359375
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 5.899955970990038,
+                "min": 5.899935686571066,
+                "max": 6.499923084458657
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 18.1357421875,
+                "min": 18.126953125,
+                "max": 18.142578125
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 3.599957400623256,
+                "min": 3.4999738810957854,
+                "max": 3.5999607579077693
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 78.66015625,
+                "min": 78.6376953125,
+                "max": 78.7421875
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.39999701498237544,
+                "min": 0.29999672982564746,
+                "max": 0.4999940834198967
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 154.4423828125,
+                "min": 154.439453125,
+                "max": 154.9150390625
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 601,
+              "min": 601,
+              "max": 602
+            },
+            "meanNs": {
+              "n": 3,
+              "median": 16716652,
+              "min": 16688882,
+              "max": 16716662
+            },
+            "p95Ns": {
+              "n": 3,
+              "median": 16671000,
+              "min": 16671000,
+              "max": 16671000
+            },
+            "p99Ns": {
+              "n": 3,
+              "median": 16674000,
+              "min": 16674000,
+              "max": 16675000
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "gpuDrawMeanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "effectiveRenderer": [
+            "native",
+            "native",
+            "native"
+          ]
+        },
+        "dock-hover": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.000479960999655,
+            "min": 10.000352839000698,
+            "max": 10.000784544998169
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 22.198258446736755,
+                "min": 22.098939337098443,
+                "max": 22.699199083727866
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 207.9296875,
+                "min": 202.3583984375,
+                "max": 210.4716796875
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 6.899668842804492,
+                "min": 6.799760077944911,
+                "max": 6.999450861583662
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 18.1357421875,
+                "min": 18.126953125,
+                "max": 18.142578125
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 78.66015625,
+                "min": 78.6494140625,
+                "max": 78.74609375
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.3999808024814198,
+                "min": 0.3999686206619235,
+                "max": 0.39998588693793596
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 154.4462890625,
+                "min": 154.439453125,
+                "max": 154.9111328125
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 590,
+              "min": 588,
+              "max": 594
+            },
+            "meanNs": {
+              "n": 3,
+              "median": 17000069,
+              "min": 16885601,
+              "max": 17057906
+            },
+            "p95Ns": {
+              "n": 3,
+              "median": 16673000,
+              "min": 16672000,
+              "max": 16673000
+            },
+            "p99Ns": {
+              "n": 3,
+              "median": 33323000,
+              "min": 33321000,
+              "max": 33326000
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "gpuDrawMeanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "effectiveRenderer": [
+            "native",
+            "native",
+            "native"
+          ]
+        },
+        "control-center": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.000128068000777,
+            "min": 10.000060490998294,
+            "max": 10.000185123000847
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.09999871933639344,
+                "min": 0.0,
+                "max": 0.2999981852810286
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 207.3115234375,
+                "min": 204.6796875,
+                "max": 209.1630859375
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.19999743867278688,
+                "min": 0.19999629760852283,
+                "max": 0.2999981852810286
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 18.134765625,
+                "min": 18.1279296875,
+                "max": 18.142578125
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 78.66015625,
+                "min": 78.6484375,
+                "max": 78.7509765625
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.39999487734557376,
+                "min": 0.39999259521704567,
+                "max": 0.499996975468381
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 154.4462890625,
+                "min": 154.4423828125,
+                "max": 154.912109375
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "meanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "p95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "p99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "gpuDrawMeanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "effectiveRenderer": [
+            "native",
+            "native",
+            "native"
+          ]
+        },
+        "moving-backdrop-advanced": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.000141987999086,
+            "min": 10.000108480002382,
+            "max": 10.000150519997987
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.2999957404205083,
+                "min": 0.09999849482267606,
+                "max": 0.2999967456352319
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 209.9287109375,
+                "min": 205.8662109375,
+                "max": 210.4990234375
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 6.199932743128126,
+                "min": 5.499917215247183,
+                "max": 6.499907709111014
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.09999858014016945
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 18.138671875,
+                "min": 18.130859375,
+                "max": 18.146484375
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 3.399951724765761,
+                "min": 3.399948823970986,
+                "max": 3.5999609476227827
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 78.6640625,
+                "min": 78.66015625,
+                "max": 78.7109375
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.3999943205606778,
+                "min": 0.39999397929070424,
+                "max": 0.39999566084697585
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 154.4462890625,
+                "min": 154.4423828125,
+                "max": 154.5009765625
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 600,
+              "min": 598,
+              "max": 602
+            },
+            "meanNs": {
+              "n": 3,
+              "median": 16716770,
+              "min": 16661209,
+              "max": 16772668
+            },
+            "p95Ns": {
+              "n": 3,
+              "median": 16672000,
+              "min": 16671000,
+              "max": 16672000
+            },
+            "p99Ns": {
+              "n": 3,
+              "median": 16675000,
+              "min": 16674000,
+              "max": 16675000
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 1208,
+              "min": 1206,
+              "max": 1208
+            },
+            "gpuDrawMeanNs": {
+              "n": 3,
+              "median": 203609,
+              "min": 188919,
+              "max": 208939
+            },
+            "gpuDrawP95Ns": {
+              "n": 3,
+              "median": 272708,
+              "min": 265104,
+              "max": 275572
+            },
+            "gpuDrawP99Ns": {
+              "n": 3,
+              "median": 298072,
+              "min": 282500,
+              "max": 298906
+            }
+          },
+          "effectiveRenderer": [
+            "advanced",
+            "advanced",
+            "advanced"
+          ]
+        },
+        "moving-backdrop-gaming": {
+          "samples": 3,
+          "elapsedSeconds": {
+            "n": 3,
+            "median": 10.00010588800069,
+            "min": 10.000073401999543,
+            "max": 10.000134361001983
+          },
+          "processes": {
+            "quickshell": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.19999731281606561,
+                "min": 0.09999926598539238,
+                "max": 0.1999978822624105
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 209.423828125,
+                "min": 208.1396484375,
+                "max": 209.6904296875
+              }
+            },
+            "nestedKWin": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 3.2999556614650825,
+                "min": 2.9999682339361575,
+                "max": 3.2999757775179486
+              },
+              "pssMiBAfter": {
+                "n": 0,
+                "unavailable": true
+              }
+            },
+            "bridge": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 18.134765625,
+                "min": 18.103515625,
+                "max": 18.142578125
+              }
+            },
+            "syntheticBackdrop": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 4.499939538361477,
+                "min": 4.299954468641826,
+                "max": 4.699965501313442
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 78.65234375,
+                "min": 78.6484375,
+                "max": 78.6630859375
+              }
+            },
+            "parentPlasmaObservation": {
+              "cpuPercentOneCore": {
+                "n": 3,
+                "median": 0.39999462563213123,
+                "min": 0.29999779795617715,
+                "max": 0.399995764524821
+              },
+              "pssMiBAfter": {
+                "n": 3,
+                "median": 154.4423828125,
+                "min": 154.4384765625,
+                "max": 154.447265625
+              }
+            }
+          },
+          "presentation": {
+            "samples": {
+              "n": 3,
+              "median": 601,
+              "min": 601,
+              "max": 603
+            },
+            "meanNs": {
+              "n": 3,
+              "median": 16688936,
+              "min": 16661215,
+              "max": 16716655
+            },
+            "p95Ns": {
+              "n": 3,
+              "median": 16671000,
+              "min": 16670000,
+              "max": 16672000
+            },
+            "p99Ns": {
+              "n": 3,
+              "median": 16673000,
+              "min": 16673000,
+              "max": 16674000
+            }
+          },
+          "gpuMaterialDraw": {
+            "gpuDrawSamples": {
+              "n": 3,
+              "median": 0,
+              "min": 0,
+              "max": 0
+            },
+            "gpuDrawMeanNs": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP95Ns": {
+              "n": 0,
+              "unavailable": true
+            },
+            "gpuDrawP99Ns": {
+              "n": 0,
+              "unavailable": true
+            }
+          },
+          "effectiveRenderer": [
+            "translucent",
+            "translucent",
+            "translucent"
+          ]
+        }
+      },
+      "nativeDndObservation": {
+        "settingsModuleMapped": true,
+        "notificationServerNameHasOwner": false,
+        "privateNotificationServerAdded": false,
+        "qmlImportFailureObserved": false,
+        "pipeWireServicePresent": false,
+        "scope": "Native settings module and observer included; notification controls unavailable without a private notification server. No private Plasma or PipeWire workload added, as in baseline."
+      }
+    }
+  },
+  "limitations": [
+    "Samples include parent-compositor scheduling and uncontrolled foreground host activity.",
+    "Presentation intervals are not render execution time, gaming FPS or dropped-frame counts. Idle damage-driven output may produce no samples.",
+    "P95/P99 reported per sample and summarized across repetitions, not pooled quantiles.",
+    "GPU elapsed timing covers completed timed material passes, which can issue multiple clipped draws; excludes backdrop copy and full composition. Pending queries are not synchronously drained. CPU submit time is not GPU time.",
+    "KWin PSS unavailable (PermissionError); no GPU memory, input-to-photon latency, dropped-frame or real-game measurement.",
+    "The selected effect is loaded in both runs for instrumentation. Baseline uses native/Gaming only; Advanced is final incremental cost, not an old/new Advanced comparison.",
+    "Three short fixed-order samples do not establish statistical significance, thermal stability or daily-use performance.",
+    "Final refresh occurred later after a main core upgrade. Changes versus the pre-DND candidate cannot be causally attributed to DND; that historical run is retained separately and not pooled."
+  ],
+  "refresh": {
+    "reason": "Final candidate refreshed after native DND module and bridge observer integration; baseline unchanged.",
+    "previousFinalMeasurementSha256": "e231101b09e1f3ffd4c7cffc1df44261f39d76bc3fc3f1992c9eca05cad138af",
+    "previousReportSha256": "14a539fe8e9222084f3f42da3396022a8682294de6fdf7f60c8418cf81e8f7d3",
+    "previousFinalRetainedPrivately": true,
+    "concurrentOrRandomizedPair": false,
+    "causalDndCostClaim": false,
+    "hostChange": "Baseline preceded the main core upgrade; final refresh ran while the main 0.2.0 core including DND remained Native Balanced. Shared host activity and memory sharing are uncontrolled."
+  }
+}

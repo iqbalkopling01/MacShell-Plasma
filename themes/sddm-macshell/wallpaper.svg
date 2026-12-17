@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs>
+ <linearGradient id="sky" x2=".4" y2="1"><stop stop-color="#183d82"/><stop offset=".5" stop-color="#74b1d0"/><stop offset="1" stop-color="#c4d1dd"/></linearGradient>
+ <linearGradient id="ridge" x2=".8" y2="1"><stop stop-color="#7293c2"/><stop offset=".55" stop-color="#30548c"/><stop offset="1" stop-color="#163861"/></linearGradient>
+ <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#76b4c1"/><stop offset="1" stop-color="#174d70"/></linearGradient>
+ <linearGradient id="rock" x2="1" y2="1"><stop stop-color="#243a63"/><stop offset="1" stop-color="#071d3e"/></linearGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0h1920v1080H0z"/>
+<path fill="url(#ridge)" d="M0 648 326 430 498 549 812 308 1150 599 1426 390 1920 698v382H0Z"/>
+<path fill="#c6d8e2" opacity=".56" d="m668 422 144-114 161 139-118-48-39-54-50 71-26-22Z"/>
+<path fill="url(#lake)" d="M0 733q530-60 1010 12t910-2v337H0Z"/>
+<path fill="#bad4d9" opacity=".18" d="M200 807q550-45 1280 0-650-20-1280 8Z M500 905q500-28 1180-8-650-5-1180 18Z"/>
+<path fill="url(#rock)" d="m0 770 118 50 108 80 117 29 169 151H0Z m1920-92-140 70-60 100-117 55-121 147h438Z"/>
+</svg>

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=macshell-gtk
+Comment=Native caption buttons over adw-gtk3
+[X-GNOME-Metatheme]
+GtkTheme=macshell-gtk

@@ -1,0 +1,179 @@
+{
+  "date": "2026-12-06",
+  "sourceRevision": "3b73a1d3a266c92b587bbb21109722901d93201c",
+  "scope": "Actual main Plasma Wayland, native input, owned fixtures and temporary Chrome profiles; no personal captures",
+  "fileManager": {
+    "defaultPreserved": true,
+    "hyprfm": {
+      "scenarios": [
+        {
+          "scenario": "cold-or-existing",
+          "ok": true,
+          "status": "visible-and-focused",
+          "selection": "not-requested"
+        },
+        {
+          "scenario": "minimized",
+          "ok": true,
+          "status": "visible-and-focused",
+          "selection": "not-requested"
+        },
+        {
+          "scenario": "background",
+          "ok": true,
+          "status": "visible-and-focused",
+          "selection": "not-requested"
+        },
+        {
+          "scenario": "other-desktop",
+          "ok": true,
+          "status": "visible-and-focused",
+          "selection": "not-requested"
+        }
+      ],
+      "sameWindowAcrossScenarios": true,
+      "selectionLimit": "requested-native is request delivery, not visual selection acceptance"
+    },
+    "dolphin": {
+      "scenarios": [
+        {
+          "scenario": "cold",
+          "ok": true,
+          "status": "visible-and-focused",
+          "selection": "not-requested"
+        },
+        {
+          "scenario": "minimized",
+          "ok": true,
+          "status": "visible-and-focused",
+          "selection": "not-requested"
+        },
+        {
+          "scenario": "background",
+          "ok": true,
+          "status": "visible-and-focused",
+          "selection": "not-requested"
+        },
+        {
+          "scenario": "other-desktop",
+          "ok": true,
+          "status": "visible-and-focused",
+          "selection": "not-requested"
+        },
+        {
+          "scenario": "native-selection-request",
+          "ok": true,
+          "status": "visible-and-focused",
+          "selection": "requested-native"
+        }
+      ],
+      "sameWindowAcrossScenarios": true,
+      "selectionLimit": "requested-native is request delivery, not visual selection acceptance"
+    },
+    "confirmedFailure": "Existing minimized default HyprFM did not become visible/active after a successful gio launch; FileManager1 was owned by a different application.",
+    "remaining": "Other UI routes and visual file selection are not yet accepted."
+  },
+  "dock": [
+    {
+      "scenario": "Two live per-window captures in one group",
+      "status": "PASS"
+    },
+    {
+      "scenario": "Pointer transition held open; both thumbnails select their exact KWin UUID",
+      "status": "PASS"
+    },
+    {
+      "scenario": "Minimized card has no stream and restores/focuses exact UUID",
+      "status": "PASS"
+    },
+    {
+      "scenario": "Pointer exit closes group and all streams",
+      "status": "PASS"
+    },
+    {
+      "scenario": "Transparent outside area passes click; overlapping Dock auto-hides after exit",
+      "status": "PASS"
+    },
+    {
+      "scenario": "Original grouped icon click-to-minimize retained",
+      "status": "PASS"
+    },
+    {
+      "scenario": "Six cards have at most four live native streams",
+      "status": "PASS"
+    },
+    {
+      "scenario": "Closing owned windows removes cards and streams live",
+      "status": "PASS"
+    },
+    {
+      "scenario": "Single-window preview selection remains functional",
+      "status": "PASS"
+    }
+  ],
+  "chromeProfiles": [
+    {
+      "scenario": "Select disposable Chrome profile 1 from shared Chrome group",
+      "status": "PASS"
+    },
+    {
+      "scenario": "Select disposable Chrome profile 2 from shared Chrome group",
+      "status": "PASS"
+    },
+    {
+      "scenario": "Minimized Chrome profile restored by its own card",
+      "status": "PASS"
+    }
+  ],
+  "spotlight": {
+    "nativeInput": [
+      {
+        "scenario": "Press/release Super alone opens focused Spotlight and toggles closed, two cycles after core restart",
+        "status": "PASS"
+      },
+      {
+        "scenario": "Native keyboard typing after the harness 650 ms wait reaches search field",
+        "status": "PASS"
+      },
+      {
+        "scenario": "Escape closes and restores prior application focus",
+        "status": "PASS"
+      },
+      {
+        "scenario": "Super+Space still opens focused Spotlight",
+        "status": "PASS"
+      },
+      {
+        "scenario": "Super+Control+B does not cause a standalone Super toggle",
+        "status": "PASS"
+      },
+      {
+        "scenario": "Real Spotlight absolute-folder result + Enter opens/focuses default HyprFM",
+        "status": "PASS"
+      }
+    ],
+    "physicalUserConfirmation": "Super opens Spotlight and all physical typing reaches the field.",
+    "coldStartLimit": "One first-open polling trace observed focus at 1463 ms; the later warm physical confirmation is not a cold-login latency guarantee. Recheck after new login.",
+    "design": "Use startup-verified runtime for native shortcut dispatch, keep native search model idle while closed, defer hidden app cards, reuse a zero-input background surface while unlocked. Lock/disconnect unmap it.",
+    "remaining": "Real authenticated lock and cold-login/fullscreen behavior remain open."
+  },
+  "verification": {
+    "qmlSourceInstalledFilesMatching": 64,
+    "allQmlBytecodeCompile": true,
+    "duplicateHandlerNegativeControl": true,
+    "temporaryHomeInstallDoctorHelperUninstall": true,
+    "mainCoreRestartReady": true
+  },
+  "systemCheckpoint": {
+    "userGroupedApprovalGranted": true,
+    "advancedPluginSha256": "14fbd7c5d2139dbd2a3c93286f04f63cdd4858eeeaf7069bbe311ba222b9b08f",
+    "systemPluginInstalledAndReadBack": true,
+    "kwin": "6.8.3",
+    "newCompositorVerified": false,
+    "advancedSelected": false,
+    "fallback": "Native Blur / Balanced",
+    "gtk3AppmenuPackage": "appmenu-gtk-module 26.11.1-1 installed; main exported-menu test pending"
+  },
+  "privacy": "Raw window identifiers, paths, browser profiles and logs retained privately; this record contains only scoped results.",
+  "releaseStatus": "Main hardware, appearance/session, Advanced optics, fullscreen/game and final archive gates remain open."
+}

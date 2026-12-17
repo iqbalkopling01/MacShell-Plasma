@@ -1,0 +1,8 @@
+module MacShell.Plasma
+NativeRunner 1.0 NativeRunner.qml
+singleton PlasmaBackend 1.0 PlasmaBackend.qml
+PlasmaWindow 1.0 PlasmaWindow.qml
+singleton PlasmaVisuals 1.0 PlasmaVisuals.qml
+singleton PlasmaAppearance 1.0 PlasmaAppearance.qml
+singleton PlasmaAppMenu 1.0 PlasmaAppMenu.qml
+NativeDnd 1.0 NativeDnd.qml

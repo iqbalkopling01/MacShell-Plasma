@@ -1,0 +1,10 @@
+GTK4 palette.css adapts palette declarations from adw-gtk3 v6.5,
+https://github.com/lassekongo83/adw-gtk3/tree/v6.5, licensed LGPL-2.1-only.
+The base widget theme remains imported from the installed adw-gtk3 package.
+MacShell selects explicit mode palette values; it does not claim authorship
+of the upstream theme. Original caption SVG assets are separate.
+
+MacShell modification dated 2026-12-02: split the shared GTK4 color palette
+into explicitly selected Light and Dark family values. Source component:
+adw-gtk3 v6.5 gtk-4.0/libadwaita.css. The modified palette remains under
+LGPL-2.1-only; its editable CSS is distributed in gtk-4.0/palette.css.

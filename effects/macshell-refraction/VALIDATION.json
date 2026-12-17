@@ -1,0 +1,989 @@
+{
+  "artifactSha256": "14fbd7c5d2139dbd2a3c93286f04f63cdd4858eeeaf7069bbe311ba222b9b08f",
+  "kwin": "6.8.3",
+  "qt": "6.12.1",
+  "quickshell": "0.3.2 private matched rebuild",
+  "outputScale": 1,
+  "mainInstalled": false,
+  "opticalDifference": {
+    "bar": {
+      "crop": [
+        0,
+        0,
+        1280,
+        22
+      ],
+      "changedPixelsThreshold10": 12616,
+      "pixels": 28160
+    },
+    "dock": {
+      "crop": [
+        275,
+        640,
+        625,
+        720
+      ],
+      "changedPixelsThreshold10": 7189,
+      "pixels": 28000
+    }
+  },
+  "states": {
+    "initial": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-38",
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 725,
+        "frames": 27,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 3,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-38",
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "refractionZero": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 215,
+        "frames": 97,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "refractionTwo": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 207,
+        "frames": 101,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "dockMagnified": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55",
+          "glass-56"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 144,
+        "frames": 154,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 3,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55",
+          "glass-56"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "popup-cc": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-11",
+          "glass-13",
+          "glass-15",
+          "glass-17",
+          "glass-19",
+          "glass-21",
+          "glass-23",
+          "glass-25",
+          "glass-27",
+          "glass-28",
+          "glass-30",
+          "glass-4",
+          "glass-41",
+          "glass-42",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 50,
+        "frames": 605,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 15,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-11",
+          "glass-13",
+          "glass-15",
+          "glass-17",
+          "glass-19",
+          "glass-21",
+          "glass-23",
+          "glass-25",
+          "glass-27",
+          "glass-28",
+          "glass-30",
+          "glass-4",
+          "glass-41",
+          "glass-42",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "popup-cal": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-47",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 41,
+        "frames": 873,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 3,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-47",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "popup-spot": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-37",
+          "glass-4",
+          "glass-5",
+          "glass-55",
+          "glass-6",
+          "glass-7",
+          "glass-8",
+          "glass-9"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 36,
+        "frames": 1081,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 8,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-37",
+          "glass-4",
+          "glass-5",
+          "glass-55",
+          "glass-6",
+          "glass-7",
+          "glass-8",
+          "glass-9"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "popup-apple": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-51",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 33,
+        "frames": 1251,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 3,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-51",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "popup-closed": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 33,
+        "frames": 1277,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "settings": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-1",
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 32,
+        "frames": 1447,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 3,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-1",
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "logicalLayout-1.25": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 32,
+        "frames": 1594,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "logicalLayout-0.75": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 31,
+        "frames": 1731,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "logicalLayout-1": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 31,
+        "frames": 1868,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "profile-gaming": {
+      "effect": {
+        "active": 0,
+        "activeRegions": [],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 31,
+        "frames": 1881,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 0,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "gaming",
+        "renderer": "translucent",
+        "effectiveRenderer": "translucent",
+        "backdrop": "translucent",
+        "blurAvailable": true,
+        "gaming": true,
+        "refraction": false,
+        "activeRegions": [],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "profile-balanced": {
+      "effect": {
+        "active": 0,
+        "activeRegions": [],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 31,
+        "frames": 1881,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 0,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "balanced",
+        "renderer": "native",
+        "effectiveRenderer": "native",
+        "backdrop": "kwin-native-blur",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": false,
+        "activeRegions": [],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "profile-ultra": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 31,
+        "frames": 1890,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "unloaded": {
+      "effect": null,
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "native",
+        "backdrop": "kwin-native-blur",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": false,
+        "activeRegions": [],
+        "error": "Advanced renderer was unloaded; Native Blur remains available",
+        "liveCapture": false
+      }
+    },
+    "reloaded": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 687,
+        "frames": 3,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "syntheticShellLocked": {
+      "effect": {
+        "active": 0,
+        "activeRegions": [],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 303,
+        "frames": 7,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 0,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "translucent",
+        "backdrop": "translucent",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": false,
+        "activeRegions": [],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "syntheticShellUnlocked": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 172,
+        "frames": 14,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    }
+  },
+  "dockGeometry": {
+    "before": {
+      "width": 725,
+      "height": 69,
+      "magnification": 0
+    },
+    "hover": {
+      "width": 819.8616171491811,
+      "height": 69,
+      "magnification": 1
+    }
+  },
+  "fullscreen": {
+    "phase": "selected",
+    "coveredInactive": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 68,
+        "frames": 48,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    },
+    "activeFullscreen": {
+      "effect": {
+        "active": 0,
+        "activeRegions": [],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 68,
+        "frames": 48,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "locked, fullscreen or compositor effect",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "native",
+        "backdrop": "kwin-native-blur",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": false,
+        "activeRegions": [],
+        "error": "locked, fullscreen or compositor effect",
+        "liveCapture": false
+      }
+    },
+    "regularAgain": {
+      "effect": {
+        "active": 1,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "available": 1,
+        "benchmarkEnabled": 0,
+        "cpuSubmitMeanUs": 55,
+        "frames": 68,
+        "gpuDrawMeanNs": 0,
+        "gpuDrawP95Ns": 0,
+        "gpuDrawP99Ns": 0,
+        "gpuDrawSamples": 0,
+        "gpuTimerReason": "Benchmark disabled or no GPU draw yet",
+        "gpuTimerSupported": 0,
+        "kwinVersion": "6.8.3",
+        "presentationIntervals": [],
+        "protocol": 1,
+        "reason": "ready",
+        "registered": 2,
+        "supportedOutputScale": 1.0
+      },
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55"
+        ],
+        "error": "",
+        "liveCapture": false
+      }
+    }
+  },
+  "warnings": [],
+  "limitations": [
+    "Synthetic lock validates shared shell suspension/unregistration, not real authentication lock/suspend.",
+    "Logical layout scaling is not fractional output scaling; support remains100%.",
+    "No main user acceptance, real lock/suspend test or performance claim."
+  ],
+  "hover": {
+    "decodedIntermediateFrames": 454,
+    "fixedNonHoveredLabelsCrop": [
+      200,
+      34,
+      180,
+      20
+    ],
+    "brightNeutralPixelsMin": 65,
+    "brightNeutralPixelsMax": 70,
+    "interpretation": "Descriptive consistency metric; inspected contact sheets show stable readable labels with no progressive ghosting. Not a perceptual quality score or main-session acceptance.",
+    "transitionCount": 60,
+    "recordingRequestedSeconds": 22,
+    "mediaDurationSeconds": 13.866,
+    "scope": "Verified owned nested compositor UUID only, no audio; damage-driven stream ends at last observed damage. Actual Dolphin menu, Dock magnification and CC popup inspected.",
+    "visualReviewPassed": true
+  }
+}

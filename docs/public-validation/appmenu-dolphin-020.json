@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "scope": "Private nested KDE Wayland, isolated configuration and bus, synthetic owned applications only. No main-session visual acceptance claim.",
+  "appMenu": {
+    "status": "PASS",
+    "checks": [
+      "Public TasksModel active-window endpoint discovery",
+      "Native Dolphin Edit/View menu rendering",
+      "Actual pointer View \u2192 Change View Mode \u2192 Details changed native file view",
+      "Menu Bar disable releases native provider name; enable reacquires",
+      "Owned snapshot-stream disconnect releases name; reconnect reacquires with same Dolphin process alive"
+    ],
+    "limitations": [
+      "Separate application-menu widget toggle not independently clicked",
+      "Same-UID shell is trusted for endpoint discovery; backend does not independently rediscover endpoints"
+    ],
+    "sourceHashes": {
+      "MacShell/MacBar.qml": "904855262294100ead5e69d399e01564d3923d0afdfd8200e0b8265e907b05b5",
+      "MacShell/Plasma/PlasmaAppMenu.qml": "f235cb4500ba6530759790a49e738e1db9ebe4ffb15a12e2aba15eae14058007",
+      "backend/appmenu.py": "f080a274ea4ed43689bc1e0e5bab7af38130368d76e87f50a966365e96b1b1ec",
+      "backend/macshell-plasma-bridge": "326114ddfa7e4d22a57fee59a8173cf65b59ae179c46b4e2765008eb8d8ad554"
+    },
+    "finalLifecycleSourceHashes": {
+      "MacShell/MacBar.qml": "802b2e5a8e0901538a52e260dbe5a271b64044c754cc2857718059a285bec70a",
+      "MacShell/Plasma/PlasmaBackend.qml": "cb55c9b2ca6c65ad9e1b61d3d2df77311dd3f980c5c16aaffff0605a59662901",
+      "backend/macshell-plasma-bridge": "6114f28cc4dcbb54a805f49e292ae39981af8f2f2aba1195626d685a5681e15f"
+    }
+  },
+  "dolphin": {
+    "status": "PASS_WITH_LIMITATION",
+    "checks": [
+      "Opt-in per-key apply and restore",
+      "Native Ctrl+T creates second tab",
+      "Ctrl+L synthetic child-folder navigation",
+      "Alt+Left return",
+      "Existing native window follows WhiteSur Light and Dark",
+      "Opaque file content, Places, breadcrumbs and toolbar retained"
+    ],
+    "limitation": "ShowZoomSlider=true accepted but existing default Small status-bar layout does not display slider; preset preserves layout.",
+    "helperSourceSha256": "6401bb0c90b0250b3bf464c340b559d9461dd01288e816183b3ab51aac9340d3",
+    "unitTests": 6,
+    "nonKdeWrites": "Refused; read-only plan remains available"
+  },
+  "cleanup": "Owned application and private services terminated; nested compositor exited.",
+  "license": "Independent MIT implementation; native KDE public APIs; no candidate GPL code copied."
+}

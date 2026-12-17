@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+build/
+build-*/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+*.o
+*.a
+*.qmlc
+.macshell-public-stage-*/
+release-export/
+dist/
+# This does not remove any tracked historical evidence or backups.

@@ -1,0 +1,25 @@
+{
+  "scope": "Read-only native notification inhibition observation; private D-Bus fixture only. No main service replacement, notifications, DND writes or GUI input.",
+  "api": "org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.DBus.Properties.Get(org.freedesktop.Notifications,Inhibited)",
+  "fields": [
+    "notificationAvailable",
+    "notificationsInhibited",
+    "notificationError"
+  ],
+  "checks": [
+    "Owner-pinned unique-name Get with two-second timeout",
+    "PropertiesChanged genuine sender accepted; unrelated sender rejected",
+    "New property event supersedes delayed initial Get",
+    "Owner loss supersedes delayed Get and reports unavailable",
+    "Invalidated property marks unavailable until asynchronous refresh",
+    "Unsupported property type/error does not display an optimistic Off state"
+  ],
+  "privateBusTests": 1,
+  "backendSuiteTests": 53,
+  "result": "PASS",
+  "files": {
+    "backend/macshell-plasma-bridge": "dd609ac3a09487934ed718fe1ba111ce71e05f2e51ac468fa54d31a1be95f8dc",
+    "backend/tests/test_notifications.py": "a79db5f4e3ba6e56b965b15aef185308fe072e3b899a825d679bc13bb8bbc966"
+  },
+  "observerTests": 2
+}

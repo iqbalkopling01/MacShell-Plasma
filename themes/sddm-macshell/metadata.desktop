@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=MacShell
+Description=MacShell login for SDDM Qt 6
+Author=MacShell Plasma contributors
+Type=sddm-theme
+Version=0.1.4.2
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=macshell-plasma
+Theme-API=2.0
+QtVersion=6

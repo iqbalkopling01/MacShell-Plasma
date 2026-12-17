@@ -1,0 +1,21 @@
+{
+  "scenario": "Native KDE Milou/KRunner with private HOME, bus and synthetic application",
+  "checks": {
+    "nativeModuleLoaded": true,
+    "calculator": true,
+    "applicationSearch": true,
+    "settingsSearch": true,
+    "staleMatchRejected": true,
+    "nativeApplicationLaunch": true,
+    "indexedFileSearch": true,
+    "indexedFolderSearch": true,
+    "queryTeardown": true
+  },
+  "passed": true,
+  "mainSessionMutated": false,
+  "personalDataRead": false,
+  "limits": [
+    "Offscreen component test; actual Spotlight pointer and keyboard remain separate.",
+    "Only synthetic files are indexed; personal clipboard is not tested."
+  ]
+}

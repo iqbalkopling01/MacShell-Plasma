@@ -1,0 +1,44 @@
+{
+  "version": "0.2.0 integration candidate (public source preview)",
+  "reviewDate": "2026-12-10",
+  "reviewScope": "Selected public-export source, component notices, replaced original MIT SVGs, portable documentation and sanitized validation summaries; no publication performed",
+  "activeMainCoreRevision": "3b73a1d (reported in VALIDATION.md; main runtime untouched by source-audit edits)",
+  "privacy": {
+    "rawValidationExcluded": true,
+    "gitHistoryExcluded": true,
+    "gitHistoryWarning": "7 historical commits on local development branches contain local home-directory paths in excluded validation/rollback docs; publish only from reviewed public_export.py snapshots, never by pushing raw dev history",
+    "browserProfilesExcluded": true,
+    "nativePluginBinariesExcluded": true,
+    "publicExportLocalHomePaths": 0,
+    "publicExportCredentialCandidates": 0,
+    "scannerLimit": "Bounded credential and personal-home-path patterns complement manual review; no absolute confidentiality certification"
+  },
+  "licenses": {
+    "upstreamCommit": "a4144b3db29f9c075545524efc268e6f66e77ba5",
+    "proprietaryAssetsRemoved": [
+      "MacShell/apple-logo-black.svg",
+      "MacShell/apple-logo-white.svg",
+      "MacShell/assets/idle-music-note.png",
+      "MacShell/assets/music-app.svg",
+      "MacShell/assets/music-note.svg",
+      "MacShell/assets/credits/0-ss.jpg",
+      "MacShell/assets/credits/vsoultann.png",
+      "MacShell/assets/macshell-logo.png"
+    ],
+    "mitReplacementsAdded": [
+      "MacShell/macshell-mark-black.svg",
+      "MacShell/macshell-mark-white.svg",
+      "MacShell/assets/macshell-logo.svg",
+      "MacShell/assets/credits/0-ss.svg",
+      "MacShell/assets/credits/vsoultann.svg"
+    ],
+    "trademarkCaveat": "Optional procedural 'arch' Canvas glyph represents the Arch Linux mark without implying endorsement; default menu-bar logo is 'emblem' (macshell-mark-*.svg)",
+    "fonts": "Open Runde SIL OFL 1.1; OFL.txt retained in MacShell/assets/fonts and themes/sddm-macshell/fonts",
+    "gtkPalette": "LGPL-2.1-only adw-gtk3 v6.5 COPYING.adw-gtk3 and THIRD_PARTY_NOTICES retained in both macshell-gtk themes",
+    "sounds": "Generated MIT project sounds (make-sounds.py); byte-reproduction recorded",
+    "renderer": "Selected MIT effects/macshell-refraction source only; GPL research candidates excluded"
+  },
+  "publicationStatus": "Local release candidate / public source preview only; not production-ready; no public repository, tag, or push performed",
+  "mandatoryAcceptance": "Still open: main user interaction/appearance/Advanced, hardware, authenticated lifecycle, cross-DE and real gaming",
+  "finalArchiveVerification": "Recorded separately beside the produced candidate archive in RELEASE-RECORD.json to avoid self-referential source manifests"
+}

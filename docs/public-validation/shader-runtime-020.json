@@ -1,0 +1,63 @@
+{
+  "bundleSha256": "268d3c078e2e962f05f5d8c22db448e134135a1445e0158ff863e4fc9ee6e8a4",
+  "completed": true,
+  "actualDock": {
+    "native": {
+      "visuals": {
+        "profile": "balanced",
+        "renderer": "native",
+        "effectiveRenderer": "native",
+        "backdrop": "kwin-native-blur",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": false,
+        "activeRegions": [],
+        "error": "",
+        "liveCapture": false
+      },
+      "magnification": 1,
+      "width": 819.8616171491811,
+      "height": 69
+    },
+    "advanced": {
+      "visuals": {
+        "profile": "ultra",
+        "renderer": "advanced",
+        "effectiveRenderer": "advanced",
+        "backdrop": "kwin-advanced-refraction",
+        "blurAvailable": true,
+        "gaming": false,
+        "refraction": true,
+        "activeRegions": [
+          "glass-4",
+          "glass-55",
+          "glass-57"
+        ],
+        "error": "",
+        "liveCapture": false
+      },
+      "magnification": 1,
+      "width": 819.8616171491811,
+      "height": 69
+    }
+  },
+  "actualDockShaderErrors": [],
+  "separateSyntheticBundleFixture": {
+    "compiledStatus": 0,
+    "runtime": "Quickshell0.3.2 rebuilt with Qt6.12.1, OpenGL4.6 IntelMesa",
+    "visuallyInspected": true,
+    "materialRendered": true,
+    "warnings": [
+      "Fixture FloatingWindow width/height aliases deprecated; no shader or pipeline failure."
+    ]
+  },
+  "limitations": [
+    "Legacy dockglass is dormant in production native/advanced modes (liquidActive:false).",
+    "Actual Dock smoke verifies no regression; separate synthetic ShaderEffect proves rebuilt bundle loads.",
+    "Only installed OpenGL backend executed; other target payloads received source/build audit, not runtime execution.",
+    "No main-session changes or activation."
+  ],
+  "artifact": "MacShell/dockglass.frag.qsb",
+  "scope": "Targeted private runtime smoke after source-equivalent Qt6.12.1 bundle rebuild",
+  "result": "pass"
+}

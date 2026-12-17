@@ -1,0 +1,167 @@
+{
+  "scope": "Actual private MacShell + native KWin pointer delivery; radio/brightness/inhibitor commands are synthetic PATH fixtures, not real hardware",
+  "checks": [
+    {
+      "test": "Repeated open is idempotent",
+      "status": "PASS",
+      "details": {
+        "open": true,
+        "page": "",
+        "tiles": {
+          "wifi": {
+            "x": 1062.1820423011668,
+            "y": 51.099999606609344,
+            "width": 193.921875,
+            "height": 66
+          },
+          "bluetooth": {
+            "x": 1062.1820423011668,
+            "y": 101.50000113248825,
+            "width": 193.921875,
+            "height": 66
+          },
+          "airplane": {
+            "x": 1027.1957147719804,
+            "y": 151.90000265836716,
+            "width": 93.9609375,
+            "height": 66
+          },
+          "focus": {
+            "x": 1132.1546375160106,
+            "y": 151.90000265836716,
+            "width": 193.921875,
+            "height": 66
+          },
+          "nightshift": {
+            "x": 1237.1136224868242,
+            "y": 151.90000265836716,
+            "width": 93.9609375,
+            "height": 66
+          },
+          "keepawake": {
+            "x": 1027.1957147719804,
+            "y": 252.70000571012497,
+            "width": 93.9609375,
+            "height": 66
+          },
+          "gaming": {
+            "x": 1202.1272937660106,
+            "y": 202.29999655485153,
+            "width": 193.921875,
+            "height": 66
+          },
+          "record": {
+            "x": 1062.1820423011668,
+            "y": 202.29999655485153,
+            "width": 193.921875,
+            "height": 66
+          },
+          "nowplaying": {
+            "x": 1202.1272937660106,
+            "y": 76.2999991774559,
+            "width": 193.921875,
+            "height": 138
+          },
+          "display": {
+            "x": 1132.1546973595396,
+            "y": 305.8999873995781,
+            "width": 393.84375,
+            "height": 66
+          },
+          "sound": {
+            "x": 1132.1546973595396,
+            "y": 359.09999960660934,
+            "width": 393.84375,
+            "height": 66
+          }
+        },
+        "wifiOn": false,
+        "wifiAvailable": true,
+        "wifiError": "",
+        "btOn": false,
+        "btAvailable": true,
+        "btError": "",
+        "airplane": false,
+        "airplaneAvailable": true,
+        "awakeRequested": false,
+        "awakeActive": false,
+        "brightnessKnown": true,
+        "brightnessMode": "none",
+        "recording": false,
+        "recordingText": "",
+        "nightAvailable": true
+      }
+    },
+    {
+      "test": "Toggle closes and open reopens",
+      "status": "PASS",
+      "details": null
+    },
+    {
+      "test": "Observed fixture radio states",
+      "status": "PASS",
+      "details": null
+    },
+    {
+      "test": "Actual pointer Wi-Fi failure preserves observed Off",
+      "status": "PASS",
+      "details": "Fixture: radio authorization denied"
+    },
+    {
+      "test": "Actual pointer Bluetooth failure preserves observed Off",
+      "status": "PASS",
+      "details": "Fixture: radio authorization denied"
+    },
+    {
+      "test": "Actual pointer Airplane failure preserves observed unblocked state",
+      "status": "PASS",
+      "details": null
+    },
+    {
+      "test": "No brightness device reported unavailable",
+      "status": "PASS",
+      "details": null
+    },
+    {
+      "test": "Pointer Keep Awake reaches acquired readiness",
+      "status": "PASS",
+      "details": {
+        "ownedFixtureChildStarted": true
+      }
+    },
+    {
+      "test": "Pointer Keep Awake off tears down owned inhibitor",
+      "status": "PASS",
+      "details": null
+    },
+    {
+      "test": "Private shell teardown removes owned inhibitor",
+      "status": "PASS",
+      "details": null
+    },
+    {
+      "test": "Native error notifications reached intercepted notification command",
+      "status": "PASS",
+      "details": null
+    }
+  ],
+  "recording": "NOTTESTED: native private Spectacle/PipeWire recording lifecycle requires separate authorized synthetic-output test",
+  "sourceSha256": {
+    "MacShell/MacBar.qml": "802b2e5a8e0901538a52e260dbe5a271b64044c754cc2857718059a285bec70a",
+    "integrations/plasma_services.py": "372d3c05d62061e52a933ce30b67a8923de37eb8de93b53f2e6b0e08304cadc0",
+    "validation/control-center-ui-020-check.py": "a1c1f9fa0b59554d01f663551d464fc7e4858dbd7f1dfddd41f0a0bf70fbbc52",
+    "validation/prepare-cc-fixture-020.py": "93bbc949a8e5cc8f6354c4d217beaa54532495db0f7ac9539f3ed24f777afc96"
+  },
+  "firstRunFailure": {
+    "observed": "Keep Awake sleep infinity survived private QS termination",
+    "scope": "Owned command fixture, actual QS lifecycle",
+    "fix": "stdinEnabled true; acquired child consumes QS stdin until EOF, releasing native inhibitor when owner exits",
+    "freshRerun": "All listed checks passed; both private KWin and inhibitor exited"
+  },
+  "limits": [
+    "Command responses for radios/brightness/inhibitor were private PATH fixtures; no real hardware actions.",
+    "Native recording lifecycle is not included.",
+    "Runtime emitted existing Qt 6.12.0 build versus 6.12.1 installed warning; matched-build final validation is separate.",
+    "No main-session input, capture, restart, lock or suspend."
+  ]
+}

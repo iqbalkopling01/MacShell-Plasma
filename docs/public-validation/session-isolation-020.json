@@ -1,0 +1,187 @@
+{
+  "version": "0.2.0",
+  "environment": {
+    "XDG_CURRENT_DESKTOP": "KDE",
+    "XDG_SESSION_TYPE": "wayland",
+    "QT_QPA_PLATFORMTHEME": "kde",
+    "QT_STYLE_OVERRIDE": null,
+    "GTK_THEME": null
+  },
+  "userManagerEnvironment": {
+    "XDG_CURRENT_DESKTOP": "KDE",
+    "XDG_SESSION_TYPE": "wayland",
+    "QT_QPA_PLATFORMTHEME": "kde",
+    "QT_STYLE_OVERRIDE": null,
+    "GTK_THEME": null
+  },
+  "units": {
+    "inir.service": "inactive",
+    "niri.service": "inactive",
+    "plasma-workspace.target": "active"
+  },
+  "globalQtFlags": {
+    "QT_QPA_PLATFORM": "wayland",
+    "QT_SCALE_FACTOR_ROUNDING_POLICY": "RoundPreferFloor",
+    "QT_WAYLAND_DISABLE_WINDOWDECORATION": "1"
+  },
+  "globalQtFlagFile": "~/.config/environment.d/qt-wayland.conf",
+  "macshellAutostartOnlyShowIn": "KDE",
+  "niriEnvironment": {
+    "QT_QPA_PLATFORMTHEME": "kde",
+    "QT_STYLE_OVERRIDE": "Darkly",
+    "XDG_CURRENT_DESKTOP": "niri"
+  },
+  "appliedManualGuard": {
+    "entryPoints": [
+      "apply-gtk-theme.sh",
+      "switchwall.sh",
+      "apply-chrome-theme.sh"
+    ],
+    "kdeInvocation": "verified no-op",
+    "browserPolicyConfig": "explicit true required; disabled by authorized one-key change",
+    "automaticInstallerMutation": false,
+    "realNiriLogin": "not tested"
+  },
+  "receiptExtension": {
+    "sourceImplemented": true,
+    "mainCaptured": true,
+    "profileEnabled": true,
+    "externalReceiptHookDeployed": true,
+    "tests": [
+      "Darkly scoped palette/asset restoration",
+      "manual edits after receipt refused",
+      "malformed receipt refused",
+      "nested and non-KDE restore refused",
+      "changed writer hash refused",
+      "fixed non-browser scope",
+      "inherited raw absence preserved",
+      "same-key edit before finish refused",
+      "no staging hash yields no ownership",
+      "edit after preflight refused",
+      "later-key edit during native file restore preserved and not journaled",
+      "switchwall expected dconf pair matches exact intended values",
+      "full actual generator scoped keyset restored including introduced nested groups",
+      "nonowned fonts/icons preserved",
+      "Keep Current permanently relinquishes introduced keys",
+      "changed or symlinked guard refused",
+      "GtkConfig refresh preserves intentionally mixed toolkits",
+      "late edit to nonpending GtkConfig side-effect key refused"
+    ],
+    "stagingRequired": true,
+    "atomicMultiFileTransaction": false,
+    "testCounts": {
+      "appearance": 40,
+      "guard": 8,
+      "csd": 19
+    },
+    "independentReview": "Bounded source blockers cleared; 40 appearance and 8 guard tests independently passed. Deployed hashes and modes independently verified read-only; actual Niri-to-KDE login remains NOT TESTED.",
+    "deploymentSmoke": {
+      "passed": true,
+      "scope": "Final exact patched writer executed in temporary HOME/private bus, fake owned Niri socket and deterministic read-only gsettings stub; no live session changes",
+      "sequence": [
+        "start",
+        "expect",
+        "expect",
+        "expect",
+        "expect",
+        "expect",
+        "expect",
+        "finish"
+      ],
+      "receiptPublishedOnceAtParentExit": true,
+      "receiptFields": [
+        "@css3",
+        "@css4",
+        "@darkly",
+        "gtk-3.0/settings.ini",
+        "gtk-4.0/settings.ini",
+        "kdeglobals"
+      ],
+      "allOutputHashesMatch": true,
+      "pendingTokensAfterExit": 0,
+      "sourceSha256": "00d10b5d32e6857734ad648d590d4fbcd99284c412095e99f2daba097c66f5e9",
+      "writerSha256": "c7d60515ad21bebb81354fa0d9aeeeeb510d344c42cf75b8baef36e607c5b8e8",
+      "guardSha256": "fa3cf46f4bbb0253c343fd43737243715d4ed82645cd279ee933a8ca7e5a2604",
+      "realNiriLoginTested": false
+    },
+    "casManagementTests": {
+      "scope": "Temporary HOME and copied three-target manifest only; no live target mutation",
+      "results": [
+        {
+          "case": "source-mismatch",
+          "passed": true
+        },
+        {
+          "case": "apply-restore-external-content",
+          "passed": true
+        },
+        {
+          "case": "restore-external-mode",
+          "passed": true
+        },
+        {
+          "case": "symlink-refusal",
+          "passed": true
+        },
+        {
+          "case": "partial-apply-recovery",
+          "passed": true
+        }
+      ]
+    },
+    "mainDeployment": {
+      "coreSourceRevision": "06d4964",
+      "installedAppearanceSourceSha256": "00d10b5d32e6857734ad648d590d4fbcd99284c412095e99f2daba097c66f5e9",
+      "installedSourceHashVerified": true,
+      "profileVersion": 2,
+      "capturedScopedKeys": 137,
+      "capturedAssets": [
+        "@darkly",
+        "@css3",
+        "@css4"
+      ],
+      "recognizedWriters": [
+        "apply-gtk-theme.sh",
+        "switchwall.sh"
+      ],
+      "backupVerified": true,
+      "deployment": "Manual reviewed three-target deployment; backed up and read back",
+      "targets": [
+        {
+          "name": "apply-gtk-theme.sh",
+          "sha256": "c7d60515ad21bebb81354fa0d9aeeeeb510d344c42cf75b8baef36e607c5b8e8",
+          "mode": "0o755",
+          "hashAndModeVerified": true
+        },
+        {
+          "name": "switchwall.sh",
+          "sha256": "fa198c2caa3c047f1a0efa0f50ca8164f03a6a47c5ecd99d373bc2a3ea360bdb",
+          "mode": "0o755",
+          "hashAndModeVerified": true
+        },
+        {
+          "name": "macshell-session-guard.sh",
+          "sha256": "fa3cf46f4bbb0253c343fd43737243715d4ed82645cd279ee933a8ca7e5a2604",
+          "mode": "0o644",
+          "hashAndModeVerified": true
+        }
+      ],
+      "nativeCaptureEnableEvidence": "Native hashes unchanged in the deployment capture/enable report; private preference backup hash and current profile metadata independently checked",
+      "actualCrossDesktopLogin": "NOT TESTED"
+    }
+  },
+  "sourceHashes": {
+    "integrations/appearance.py": "00d10b5d32e6857734ad648d590d4fbcd99284c412095e99f2daba097c66f5e9",
+    "integrations/niri-session-guard.sh": "fa3cf46f4bbb0253c343fd43737243715d4ed82645cd279ee933a8ca7e5a2604",
+    "integrations/test_appearance.py": "8ae0ef515e6f902a158341a9d924d3f47a098b76c1192a5977104b3b81209fab",
+    "integrations/test_niri_session_guard.py": "cad93881df8e214aa9f8ef6ce251004c2a07488ecf98a917b8fa21d32f4369c1",
+    "integrations/fixtures/niri-kdeglobals-synthetic.ini": "0e3ebec58ed1934510b2d6cd5752062abdd5d7586e309cca32bcf1f384f24b8d"
+  },
+  "deploymentChanges": {
+    "externalWriterAndGuardScriptsChanged": true,
+    "macshellProfileCapturedAndEnabled": true,
+    "nativeConfigurationUnchangedDuringCaptureAndEnable": true,
+    "nativeConfigurationEvidence": "Point-in-time capture/enable report; not a claim that unrelated later processes cannot write native configuration",
+    "automaticInstallerMutation": false
+  }
+}

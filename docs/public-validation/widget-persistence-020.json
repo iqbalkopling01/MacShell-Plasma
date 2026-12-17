@@ -1,0 +1,34 @@
+{
+  "scope": "Actual ExtraWidgets FileView CRUD/photo discovery, two fresh offscreen QS instances; no pointer editor or native file dialog, no network/audio",
+  "results": [
+    {
+      "phase": "initial",
+      "exit": 0,
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "phase": "restart",
+      "exit": 0,
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0
+      }
+    }
+  ],
+  "limitations": [
+    "Notes delegates editing to an external application; test writes disposable file through real FileView and verifies actual widget reload/restart, not native editor launch.",
+    "Reminders exercises actual component CRUD methods and persistence; pointer editor not exercised.",
+    "Photos actual existing finder selects synthetic PNG over60KiB; native image source chooser dialog not tested.",
+    "ClockApp could not instantiate in this offscreen experiment: No PanelWindow backend loaded. Separate actual Wayland pointer Start/Stop/Reset and timer Start/Pause/Resume/Cancel PASS exists in docs/public-validation/clipboard-clock-020.json; no alarm expiry/audio proof."
+  ],
+  "sourceSha256": {
+    "MacShell/ExtraWidgets.qml": "280254f332a0a3942b64ebe92dea0b1987fa22b9ff9b35370f6b306aec1c601a",
+    "validation/qt-tests/persistence-020.qml": "07a75a00f32e3bef580758b39fd799459290461c217b5f7375f6a3387476ad18"
+  },
+  "runtimeReachability": "ExtraWidgets is not instantiated by current shell/MacWidgets/WidgetVisual. Notes/reminders/Photos tests apply only to a dormant component, not reachable product UI."
+}

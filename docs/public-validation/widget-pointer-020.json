@@ -1,0 +1,56 @@
+{
+  "scope": "Actual matched QS full launcher in private native KWin/Plasma, native fake-input pointer/keyboard and KDE portal file chooser; synthetic image only",
+  "checks": [
+    {
+      "control": "Settings Widgets navigation and Calendar Add",
+      "result": "PASS"
+    },
+    {
+      "control": "Image Add \u2192 native chooser \u2192 owned PNG",
+      "result": "PASS",
+      "copyVerifiedSha256": "47ef7ca1b3744a1746a67d108be44ffc745d1cbdbd9ccfae23242688ea7317a9"
+    },
+    {
+      "control": "Widget scale slider",
+      "result": "PASS",
+      "before": 1,
+      "after": 1.25
+    },
+    {
+      "control": "Edit on Desktop and pointer grid drag",
+      "result": "PASS",
+      "imageBeforeX": 398,
+      "imageAfterX": 139
+    },
+    {
+      "control": "Pointer corner resize",
+      "result": "PASS",
+      "before": "medium",
+      "after": "small"
+    },
+    {
+      "control": "Calendar minus badge removal",
+      "result": "PASS"
+    },
+    {
+      "control": "Fresh compositor/full-launcher restart persistence",
+      "result": "PASS",
+      "imageCount": 1,
+      "scale": 1.25,
+      "sameSavedState": true,
+      "renderedSyntheticImage": true
+    }
+  ],
+  "boundaries": [
+    "Main-session acceptance pending.",
+    "Actual runtime widget types are weather, calendar, clock, player, image; ExtraWidgets is not instantiated by current hosts. Notes/reminders/Photos source-component tests are not reachable feature acceptance.",
+    "No Weather network request, personal file, hardware action or main capture.",
+    "Calendar is live current-month display; navigation is not exposed by this widget.",
+    "Clock timer/stopwatch pointer acceptance is separately recorded in docs/public-validation/clipboard-clock-020.json; alarm editing/expiry and audio remain untested."
+  ],
+  "sourceSha256": {
+    "MacShell/MacWidgets.qml": "8941da042ecc5f37b25e7bf6a7e735013aeaa2ef3668c10d9ba4c353241f439d",
+    "MacShell/MacDock.qml": "6109d7df626375c8d093e2b105e5adc5030990d031c02db0da2a2447bd7b5d2c",
+    "MacShell/WidgetVisual.qml": "a1eede0da01dc71003cfa0c2baaf5ae5b85bbc9ab12d8738fd0aa496c1ee5eb5"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "scope": "Actual private D-Bus MPRIS transport and QS/Qt offscreen pointer events; synthetic media provider, no audio",
+  "exit": 0,
+  "counts": {
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0
+  },
+  "calls": [
+    "Next",
+    "Play",
+    "Previous",
+    "SetPosition"
+  ],
+  "qtVersionWarning": false,
+  "sourceSha256": {
+    "MacShell/PlayerWidget.qml": "c433a9acd53867f73d5b9272c1e2f9f2ba1ad61c528de68cd46677efecf67564",
+    "MacShell/WidgetVisual.qml": "a1eede0da01dc71003cfa0c2baaf5ae5b85bbc9ab12d8738fd0aa496c1ee5eb5",
+    "validation/qt-tests/mpris-control.qml": "225a973b035d7434eed9680cdd95dd1f885a2c7f9ec34d47d9f457860b05042f",
+    "validation/mpris-fixture-020.py": "eacc1577128c080bdb6bfd8df11d051e095ae4e01a6cbfa94bc190559e6fc0e8"
+  },
+  "boundaries": [
+    "Synthetic provider on private DBus, no real music app or audio device",
+    "Real Quickshell MPRIS model, property-change handling and Qt mouse delivery",
+    "Initial fixture omitted native Play method and was corrected before final passing gate",
+    "Repeated with matched Quickshell Qt 6.12.1 build; no Qt version mismatch warning"
+  ],
+  "widgetPointerGate": {
+    "passed": 3,
+    "failed": 0,
+    "qtVersionWarning": false,
+    "scope": "Actual Qt mouse delivery to capability-bound PlayerWidget plus Calendar month/start-day assertions; offscreen, private HOME and bus"
+  },
+  "seek": "Actual progress-bar Qt mouse click invokes native SetPosition; synthetic provider Seeked signal updates observed position near60s."
+}

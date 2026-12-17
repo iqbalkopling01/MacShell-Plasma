@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "pluginId": "macshell_refraction",
+  "blurPipeline": "dual-kawase-v2",
+  "sha256": "3451c6a22a16de7efc350f0488a9ccc78a75a07f3eefb79586ef8eb12c7f1f02",
+  "size": 199752,
+  "sourceSha256": {
+    "refraction.cpp": "8233eb180dbbfe4056677ea2ad0dfa4e9749b981b57cde0a7baef1b28e7bca6a",
+    "metadata.json": "e4f6dd96fd8e2b30f01f4e4e1e5bc4ccc46dc65fd3bbac3f218e4a767b619ad2",
+    "LICENSE": "e023310b5aa260140a29cec3d887268cde3fa13a9e9cd2fca6cb7c7cfa13ce8d",
+    "CMakeLists.txt": "1d5db25c322c8d39b81b98d091cded93432dc5104461c4a5eadcdf938d150ba0",
+    "README.md": "34007ce5f69bb623beb499519bb6afb0cd39884175809a705690c0839b00a9ab"
+  },
+  "built": true,
+  "runtimeTested": true,
+  "mainInstalled": true,
+  "note": "User-scoped QT_PLUGIN_PATH build verified in nested KWin 6.8.3 (RunSelfTest + 60 FPS Dual-Kawase benchmark) and verified resident on main KWin 6.8.3 login (blurPipeline=dual-kawase-v2)."
+}

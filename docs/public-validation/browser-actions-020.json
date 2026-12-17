@@ -1,0 +1,363 @@
+{
+  "completed": true,
+  "browserModes": [
+    {
+      "browser": "chrome",
+      "mode": "dark",
+      "version": "Chrome/148.0.7778.167",
+      "maximized": {
+        "x": 0,
+        "y": 20,
+        "width": 1280,
+        "height": 700
+      },
+      "fullscreen": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      },
+      "dragDelta": [
+        60,
+        40
+      ]
+    },
+    {
+      "browser": "chrome",
+      "mode": "light",
+      "version": "Chrome/148.0.7778.167",
+      "maximized": {
+        "x": 0,
+        "y": 20,
+        "width": 1280,
+        "height": 700
+      },
+      "fullscreen": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      },
+      "dragDelta": [
+        60,
+        40
+      ]
+    },
+    {
+      "browser": "helium",
+      "mode": "dark",
+      "version": "Chrome/158.0.8127.88",
+      "maximized": {
+        "x": 0,
+        "y": 20,
+        "width": 1280,
+        "height": 700
+      },
+      "fullscreen": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      },
+      "dragDelta": [
+        60,
+        40
+      ]
+    },
+    {
+      "browser": "helium",
+      "mode": "light",
+      "version": "Chrome/158.0.8127.88",
+      "maximized": {
+        "x": 0,
+        "y": 20,
+        "width": 1280,
+        "height": 700
+      },
+      "fullscreen": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      },
+      "dragDelta": [
+        60,
+        40
+      ]
+    }
+  ],
+  "toolkits": [
+    {
+      "kind": "qt",
+      "version": null,
+      "samples": [
+        {
+          "stage": "startup",
+          "kind": "qt",
+          "platform": "wayland",
+          "palette": {
+            "Window": "#101012",
+            "WindowText": "#e7e4eb",
+            "Base": "#101012",
+            "Text": "#e7e4eb",
+            "Button": "#101012",
+            "ButtonText": "#e7e4eb",
+            "Highlight": "#6b51a5"
+          },
+          "style": "breeze"
+        },
+        {
+          "stage": "dark",
+          "kind": "qt",
+          "platform": "wayland",
+          "palette": {
+            "Window": "#101012",
+            "WindowText": "#e7e4eb",
+            "Base": "#101012",
+            "Text": "#e7e4eb",
+            "Button": "#101012",
+            "ButtonText": "#e7e4eb",
+            "Highlight": "#6b51a5"
+          },
+          "style": "breeze"
+        },
+        {
+          "stage": "light",
+          "kind": "qt",
+          "platform": "wayland",
+          "palette": {
+            "Window": "#eff0f1",
+            "WindowText": "#232629",
+            "Base": "#ffffff",
+            "Text": "#232629",
+            "Button": "#fcfcfc",
+            "ButtonText": "#232629",
+            "Highlight": "#b299ec"
+          },
+          "style": "breeze"
+        },
+        {
+          "stage": "dark",
+          "kind": "qt",
+          "platform": "wayland",
+          "palette": {
+            "Window": "#101012",
+            "WindowText": "#e7e4eb",
+            "Base": "#101012",
+            "Text": "#e7e4eb",
+            "Button": "#101012",
+            "ButtonText": "#e7e4eb",
+            "Highlight": "#6b51a5"
+          },
+          "style": "breeze"
+        }
+      ]
+    },
+    {
+      "kind": "gtk",
+      "version": "3.0",
+      "samples": [
+        {
+          "stage": "startup",
+          "kind": "gtk",
+          "version": "3.0",
+          "display": "<class '__gi__.GdkWaylandDisplay'>",
+          "backendEnvironment": "wayland",
+          "theme": "macshell-gtk-dark",
+          "preferDark": true,
+          "themeColors": {
+            "theme_bg_color": "rgb(34,34,38)",
+            "window_bg_color": "rgb(34,34,38)",
+            "theme_fg_color": "rgb(255,255,255)",
+            "window_fg_color": "rgb(255,255,255)",
+            "view_bg_color": "rgb(29,29,32)",
+            "view_fg_color": "rgb(255,255,255)"
+          },
+          "renderedForeground": "rgb(255,255,255)",
+          "renderedBackground": "rgb(34,34,38)"
+        },
+        {
+          "stage": "dark",
+          "kind": "gtk",
+          "version": "3.0",
+          "display": "<class '__gi__.GdkWaylandDisplay'>",
+          "backendEnvironment": "wayland",
+          "theme": "macshell-gtk-dark",
+          "preferDark": true,
+          "themeColors": {
+            "theme_bg_color": "rgb(34,34,38)",
+            "window_bg_color": "rgb(34,34,38)",
+            "theme_fg_color": "rgb(255,255,255)",
+            "window_fg_color": "rgb(255,255,255)",
+            "view_bg_color": "rgb(29,29,32)",
+            "view_fg_color": "rgb(255,255,255)"
+          },
+          "renderedForeground": "rgb(255,255,255)",
+          "renderedBackground": "rgb(34,34,38)"
+        },
+        {
+          "stage": "light",
+          "kind": "gtk",
+          "version": "3.0",
+          "display": "<class '__gi__.GdkWaylandDisplay'>",
+          "backendEnvironment": "wayland",
+          "theme": "macshell-gtk",
+          "preferDark": true,
+          "themeColors": {
+            "theme_bg_color": "rgb(250,250,251)",
+            "window_bg_color": "rgb(250,250,251)",
+            "theme_fg_color": "rgb(50,50,51)",
+            "window_fg_color": "rgb(50,50,51)",
+            "view_bg_color": "rgb(255,255,255)",
+            "view_fg_color": "rgb(51,51,52)"
+          },
+          "renderedForeground": "rgb(50,50,51)",
+          "renderedBackground": "rgb(250,250,251)"
+        },
+        {
+          "stage": "dark",
+          "kind": "gtk",
+          "version": "3.0",
+          "display": "<class '__gi__.GdkWaylandDisplay'>",
+          "backendEnvironment": "wayland",
+          "theme": "macshell-gtk-dark",
+          "preferDark": true,
+          "themeColors": {
+            "theme_bg_color": "rgb(34,34,38)",
+            "window_bg_color": "rgb(34,34,38)",
+            "theme_fg_color": "rgb(255,255,255)",
+            "window_fg_color": "rgb(255,255,255)",
+            "view_bg_color": "rgb(29,29,32)",
+            "view_fg_color": "rgb(255,255,255)"
+          },
+          "renderedForeground": "rgb(255,255,255)",
+          "renderedBackground": "rgb(34,34,38)"
+        }
+      ]
+    },
+    {
+      "kind": "gtk",
+      "version": "4.0",
+      "samples": [
+        {
+          "stage": "startup",
+          "kind": "gtk",
+          "version": "4.0",
+          "display": "<class '__gi__.GdkWaylandDisplay'>",
+          "backendEnvironment": "wayland",
+          "theme": "macshell-gtk-dark",
+          "preferDark": true,
+          "interfaceColorScheme": 2,
+          "themeColors": {
+            "theme_bg_color": "rgb(34,34,38)",
+            "window_bg_color": "rgb(34,34,38)",
+            "theme_fg_color": "rgb(255,255,255)",
+            "window_fg_color": "rgb(255,255,255)",
+            "view_bg_color": "rgb(29,29,32)",
+            "view_fg_color": "rgb(255,255,255)"
+          },
+          "renderedForeground": "rgb(255,255,255)"
+        },
+        {
+          "stage": "dark",
+          "kind": "gtk",
+          "version": "4.0",
+          "display": "<class '__gi__.GdkWaylandDisplay'>",
+          "backendEnvironment": "wayland",
+          "theme": "macshell-gtk-dark",
+          "preferDark": true,
+          "interfaceColorScheme": 2,
+          "themeColors": {
+            "theme_bg_color": "rgb(34,34,38)",
+            "window_bg_color": "rgb(34,34,38)",
+            "theme_fg_color": "rgb(255,255,255)",
+            "window_fg_color": "rgb(255,255,255)",
+            "view_bg_color": "rgb(29,29,32)",
+            "view_fg_color": "rgb(255,255,255)"
+          },
+          "renderedForeground": "rgb(255,255,255)"
+        },
+        {
+          "stage": "light",
+          "kind": "gtk",
+          "version": "4.0",
+          "display": "<class '__gi__.GdkWaylandDisplay'>",
+          "backendEnvironment": "wayland",
+          "theme": "macshell-gtk",
+          "preferDark": true,
+          "interfaceColorScheme": 3,
+          "themeColors": {
+            "theme_bg_color": "rgb(250,250,251)",
+            "window_bg_color": "rgb(250,250,251)",
+            "theme_fg_color": "rgba(0,0,6,0.8)",
+            "window_fg_color": "rgba(0,0,6,0.8)",
+            "view_bg_color": "rgb(255,255,255)",
+            "view_fg_color": "rgba(0,0,6,0.8)"
+          },
+          "renderedForeground": "rgba(0,0,6,0.8)"
+        },
+        {
+          "stage": "dark",
+          "kind": "gtk",
+          "version": "4.0",
+          "display": "<class '__gi__.GdkWaylandDisplay'>",
+          "backendEnvironment": "wayland",
+          "theme": "macshell-gtk-dark",
+          "preferDark": true,
+          "interfaceColorScheme": 2,
+          "themeColors": {
+            "theme_bg_color": "rgb(34,34,38)",
+            "window_bg_color": "rgb(34,34,38)",
+            "theme_fg_color": "rgb(255,255,255)",
+            "window_fg_color": "rgb(255,255,255)",
+            "view_bg_color": "rgb(29,29,32)",
+            "view_fg_color": "rgb(255,255,255)"
+          },
+          "renderedForeground": "rgb(255,255,255)"
+        }
+      ]
+    }
+  ],
+  "mainSessionModified": false,
+  "privateCompositor": true,
+  "controls": {
+    "redClose": "native pointer passed (each browser after Light)",
+    "yellowMinimize": "native pointer passed Dark/Light",
+    "greenMaximizeRestore": "native pointer passed Dark/Light",
+    "drag": "native multi-motion pointer passed Dark/Light",
+    "hoverInactive": "captured and visually inspected",
+    "fullscreenReturn": "owned KWin fullScreen property passed; F11 injected key did not activate, not claimed"
+  },
+  "workarea": {
+    "outputSize": [
+      1280,
+      720
+    ],
+    "visibleMacBarBottomPx": 20,
+    "barBoundarySource": "Inspected private helium-dark-hover.png: bar occupies y=0..19",
+    "allMaximizedFrameAndClientTopPx": 20,
+    "allMaximizedHeightPx": 700,
+    "nativeGreenRestoreClickAtMaximizedTopPassed": true,
+    "claim": "Both browsers in both modes respected the visible MacBar reservation; no caption controls obstructed in the tested maximized state."
+  },
+  "sourceHashes": {
+    "validation/browser-actions-020.py": "cf00b740e43f4eec1b89a912cfb56f3a1de6a4334c038309cf9e7fc50e98cba1",
+    "validation/appearance-runtime-0143.py": "cd4f3337d7634f02a69f8792659b9c034895acc9ba9ea8b98b7951fdd497a19b",
+    "validation/native-input.c": "af8e75af04364418e1a9e0245ae43da8cff4b02b890a82181707d34d4bafc067"
+  },
+  "limitations": [
+    "No main browser profile read or changed",
+    "Real browser F11 keyboard shortcut not validated",
+    "Toolkit probes verify native appearance, not every application-specific control"
+  ],
+  "testedSourceHashes": {
+    "integrations/appearance.py": "02053cfb3e32694316f0d6768ecb27675764fbe0e50f1f635523bfdf7c43906d",
+    "integrations/csd.py": "e4387cd056c46fb778d70fce0f876289ae2e81664a0b73ce943cb039c3a2fdeb",
+    "validation/nested-0143.py": "3b8379d943e689af975875feb11b73f69e57fea55ae44ff9ddb9fccbd99236ee",
+    "MacShell/MacBar.qml": "fda6a5b21eaf6d130176bdc777fc348a8a3281e4ec4bb7c776533ca0ff2e8d73"
+  },
+  "browserExecutables": {
+    "chrome": "/usr/bin/google-chrome-stable",
+    "helium": "Installed Helium0.22.5.1 AppImage, extracted same executable for disposable-profile test; normal launcher unchanged"
+  }
+}

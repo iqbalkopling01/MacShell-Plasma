@@ -1,0 +1,30 @@
+{
+  "realApplication": "Dolphin on private Wayland session with empty folder",
+  "endpointDiscovery": "TasksModel WinIdList matched KWin active UUID",
+  "nativeMenus": [
+    "File",
+    "Edit",
+    "View",
+    "Go",
+    "Tools",
+    "Settings",
+    "Help"
+  ],
+  "rendered": [
+    "Edit",
+    "View"
+  ],
+  "clickDispatch": "Real Dolphin submenu and Details action accepted through native pointer \u2192 QML \u2192 existingbridge \u2192 DBusMenu",
+  "mainSessionModified": false,
+  "sourceHashes": {
+    "MacShell/MacBar.qml": "904855262294100ead5e69d399e01564d3923d0afdfd8200e0b8265e907b05b5",
+    "MacShell/Plasma/PlasmaAppMenu.qml": "f235cb4500ba6530759790a49e738e1db9ebe4ffb15a12e2aba15eae14058007",
+    "backend/appmenu.py": "f080a274ea4ed43689bc1e0e5bab7af38130368d76e87f50a966365e96b1b1ec",
+    "backend/macshell-plasma-bridge": "326114ddfa7e4d22a57fee59a8173cf65b59ae179c46b4e2765008eb8d8ad554"
+  },
+  "remaining": [
+    "Main supported applications",
+    "Separate application-menu widget switch actual pointer"
+  ],
+  "subsequentLifecycleEvidence": "appmenu-dolphin-020.json records actual pointer disable/enable and consumer disconnect/reconnect; main-core-020.json records main native GTK menu settings cleanup during scoped stop/start."
+}
