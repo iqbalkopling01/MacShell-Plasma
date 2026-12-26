@@ -88,6 +88,7 @@ uniform float radius, blur, refraction, thickness, transparency, tint, highlight
 uniform float materialStyle; // 0 = classic Advanced bezel, 1 = True Liquid Glass
 uniform float largeSurface;  // 1 = large surface hint (Spotlight / Control Center)
 uniform float rimWidth, dispersion, edgeSoftness, bevelWidth, blendRadius, subCount;
+uniform float pixelScale;
 uniform vec4 sub0, sub1, sub2, sub3, subRadii;
 in vec2 texcoord0;
 out vec4 fragColor;
@@ -138,13 +139,15 @@ vec3 sampleBackdrop(vec2 uv, float radiusPx) {
 }
 
 void main() {
+    float ps = max(pixelScale, 1.0);
     if (materialStyle < 0.5) {
         // Classic MacShell 0.2.0 Advanced Glass bezel shader backed by Dual-Kawase frosted pyramid
-        vec2 q = (texcoord0 - 0.5) * extent;
-        float r = min(radius, min(extent.x, extent.y) * 0.5);
-        vec2 b = abs(q) - (extent * 0.5 - r);
+        vec2 shapeExtent = max(sub0.zw, vec2(1.0));
+        vec2 q = texcoord0 * extent - (sub0.xy + shapeExtent * 0.5);
+        float r = min(radius, min(shapeExtent.x, shapeExtent.y) * 0.5);
+        vec2 b = abs(q) - (shapeExtent * 0.5 - r);
         float sd = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - r;
-        if (sd > 0.0) discard;
+        if (sd * ps > 0.5) discard;
         vec2 g = length(max(b, 0.0)) > 0.001 ? normalize(max(b, 0.0)) * sign(q) : (b.x > b.y ? vec2(sign(q.x), 0.0) : vec2(0.0, sign(q.y)));
         float u = clamp(-sd / max(thickness * 1.45, 1.0), 0.0, 1.0);
         float om = 1.0 - u;
@@ -161,7 +164,7 @@ void main() {
         float edge = exp(-pow((-sd - 0.7) / 0.55, 2.0)) * 0.25 + exp(sd / 4.0) * 0.08;
         col += highlight * edge * (0.3 + 0.7 * abs(g.y));
         vec3 original = texture(sampler, texcoord0).rgb;
-        fragColor = vec4(mix(original, clamp(col, 0.0, 1.0), opacity * clamp(-sd + 0.5, 0.0, 1.0)), 1.0);
+        fragColor = vec4(mix(original, clamp(col, 0.0, 1.0), opacity * clamp(0.5 - sd * ps, 0.0, 1.0)), 1.0);
         return;
     }
 
@@ -169,11 +172,12 @@ void main() {
     // + Dual-Kawase pre-blurred frosted backdrop + smooth optical outer-rim dispersion.
     vec2 p = texcoord0 * extent;
     float sd = evalSdf(p);
-    if (sd > 1.0) discard;
-    float coverage = clamp(0.5 - sd, 0.0, 1.0);
+    float sdPx = sd * ps;
+    if (sdPx > 1.0) discard;
+    float coverage = clamp(0.5 - sdPx, 0.0, 1.0);
     if (coverage <= 0.001) discard;
 
-    float stepPx = 1.25;
+    float stepPx = 1.25 / ps;
     vec2 grad = vec2(
         evalSdf(p + vec2(stepPx, 0.0)) - evalSdf(p - vec2(stepPx, 0.0)),
         evalSdf(p + vec2(0.0, stepPx)) - evalSdf(p - vec2(0.0, stepPx))
@@ -371,17 +375,41 @@ class MacShellRefraction : public Effect, protected QDBusContext {
         if(w && w->isVisible() && w->isOnCurrentDesktop() && w->isOnCurrentActivity() && w->isFullScreen()) return true;
         return false;
     }
+    static bool validOutputScale(qreal scale) {
+        return std::isfinite(double(scale)) && scale >= qreal(0.5) && scale <= qreal(4.0);
+    }
+    static bool approxFrameRect(const RectF &actual, const Rect &expected) {
+        return std::abs(actual.x() - expected.x()) <= 1.5
+            && std::abs(actual.y() - expected.y()) <= 1.5
+            && std::abs(actual.width() - expected.width()) <= 1.5
+            && std::abs(actual.height() - expected.height()) <= 1.5;
+    }
+    static bool approxFrameSize(const RectF &actual, const QSize &expected) {
+        return std::abs(actual.width() - expected.width()) <= 1.5
+            && std::abs(actual.height() - expected.height()) <= 1.5;
+    }
+    static Region mapDeviceClipToRenderTarget(const RenderViewport &viewport, const Region &deviceRegion, const Rect &logicalSurfaceRect) {
+        const Region clippedDev = deviceRegion.intersected(viewport.mapToDeviceCoordinatesAligned(logicalSurfaceRect));
+        Region out;
+        for (const Rect &d : clippedDev.rects()) {
+            if (d.isEmpty()) continue;
+            const RectF logicalF = viewport.mapFromDeviceCoordinates(RectF(d));
+            const Rect rtRect = viewport.mapToRenderTarget(logicalF).rounded();
+            if (!rtRect.isEmpty()) out += rtRect;
+        }
+        return out;
+    }
     EffectWindow *resolve(const Surface &s) const {
         EffectWindow *match=nullptr;
         for(auto *w:effects->stackingOrder()) {
             const QString title=s.options.value("windowTitle").toString();
-            const bool geometryMatches=title.isEmpty() ? w->frameGeometry().rounded()==s.window : w->caption()==title && w->frameGeometry().rounded().size()==s.window.size();
+            const bool geometryMatches=title.isEmpty() ? approxFrameRect(w->frameGeometry(),s.window) : (w->caption()==title && approxFrameSize(w->frameGeometry(),s.window.size()));
             const QString cls=w->windowClass();
             const bool knownClass=cls==QStringLiteral("quickshell quickshell")
                 || cls==QStringLiteral("qs qs")
                 || (!title.isEmpty() && (cls==QStringLiteral("quickshell org.quickshell") || cls==QStringLiteral("qs org.quickshell")));
             if(uint(w->pid())!=s.pid || !knownClass || !geometryMatches || !w->isVisible() || w->isLockScreen()) continue;
-            if(!w->screen() || !qFuzzyCompare(w->screen()->scale(),qreal(1))) continue;
+            if(!w->screen() || !validOutputScale(w->screen()->scale())) continue;
             if(match) return nullptr;
             match=w;
         }
@@ -477,8 +505,10 @@ class MacShellRefraction : public Effect, protected QDBusContext {
         drawKawasePass(kawaseUpShader.get(),pyr.quarter.get(),pyr.fboHalf.get(),offsetVal);
         return pyr.half.get();
     }
-    void bindUniforms(const QSize &rectSize,const QVariantMap &m,qreal windowOpacity) {
-        shader->setUniform("extent",QVector2D(rectSize.width(),rectSize.height()));
+    void bindUniforms(const QSize &extentSize,const QVariantMap &m,qreal windowOpacity,qreal scale=1.0,const QPoint &subOffset=QPoint(),const QSize &logicalShapeSize=QSize()) {
+        const QSize shapeSize=(logicalShapeSize.isValid() && !logicalShapeSize.isEmpty()) ? logicalShapeSize : extentSize;
+        shader->setUniform("extent",QVector2D(extentSize.width(),extentSize.height()));
+        shader->setUniform("pixelScale",float(std::clamp(double(scale),0.5,4.0)));
         shader->setUniform("sampler",0);
         shader->setUniform("blurSampler",1);
         auto uniform=[&](const char *name,double fallback,double low,double high){shader->setUniform(name,float(value(m,name,fallback,low,high)));};
@@ -491,19 +521,19 @@ class MacShellRefraction : public Effect, protected QDBusContext {
         const float style=float(value(m,"materialStyle",0,0,1));
         shader->setUniform("materialStyle",style);
         const bool fillSaver=value(m,"fillRateSaver",1,0,1)>=0.5;
-        const bool autoLarge=(qint64(rectSize.width())*rectSize.height()>110000);
+        const bool autoLarge=(qint64(shapeSize.width())*shapeSize.height()>110000);
         const bool isLarge=m.value("largeSurface",false).toBool() || (fillSaver && autoLarge);
         shader->setUniform("largeSurface",isLarge?1.f:0.f);
         uniform("rimWidth",22,2,64);uniform("dispersion",.85,0,3);uniform("edgeSoftness",2,.25,16);
         uniform("bevelWidth",10,1,32);uniform("blendRadius",24,0,96);
-        QVector4D subs[4]={QVector4D(0,0,rectSize.width(),rectSize.height()),QVector4D(0,0,0,0),QVector4D(0,0,0,0),QVector4D(0,0,0,0)};
+        QVector4D subs[4]={QVector4D(float(subOffset.x()),float(subOffset.y()),float(shapeSize.width()),float(shapeSize.height())),QVector4D(0,0,0,0),QVector4D(0,0,0,0),QVector4D(0,0,0,0)};
         float radii[4]={defR,defR,defR,defR};
         int count=std::clamp(int(std::lround(value(m,"subCount",1,1,4))),1,4);
         if(m.contains("sub0W")) {
             for(int i=0;i<count;++i){
                 const QByteArray px=QByteArray("sub")+QByteArray::number(i);
-                subs[i]=QVector4D(float(value(m,(px+"X").constData(),0,-4096,4096)),float(value(m,(px+"Y").constData(),0,-4096,4096)),
-                    float(value(m,(px+"W").constData(),rectSize.width(),0,8192)),float(value(m,(px+"H").constData(),rectSize.height(),0,8192)));
+                subs[i]=QVector4D(float(value(m,(px+"X").constData(),0,-4096,4096))+float(subOffset.x()),float(value(m,(px+"Y").constData(),0,-4096,4096))+float(subOffset.y()),
+                    float(value(m,(px+"W").constData(),shapeSize.width(),0,8192)),float(value(m,(px+"H").constData(),shapeSize.height(),0,8192)));
                 radii[i]=float(value(m,(px+"R").constData(),defR,0,256));
             }
         }
@@ -527,7 +557,7 @@ public:
     }
     static bool supported() {
         const auto args=QCoreApplication::arguments(); const int socket=args.indexOf("--socket");
-        const bool nested=qEnvironmentVariable("MACSHELL_NESTED_REFRACTION")=="1" && socket>=0 && args.value(socket+1)=="macshell-refraction-nested" && args.contains("--wayland-display");
+        const bool nested=qEnvironmentVariable("MACSHELL_NESTED_REFRACTION")=="1" && socket>=0 && args.value(socket+1)=="macshell-refraction-nested" && (args.contains("--wayland-display") || args.contains("--virtual"));
         QFile gate(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)+"/macshell/advanced-renderer-enabled");
         const bool enabled=gate.open(QIODevice::ReadOnly) && gate.readAll().trimmed()=="KWin-6.8.3";
         return exactAbi() && effects->isOpenGLCompositing() && QCoreApplication::applicationVersion()==QStringLiteral("6.8.3") && (nested || enabled);
@@ -572,10 +602,11 @@ public Q_SLOTS:
     QVariantMap Status() const {
         QStringList activeRegions;
         if(!blocked()) for(const auto &[key,s]:surfaces) if(resolve(s)) activeRegions.append(key.mid(s.owner.size()+1));
-        QVariantList outputStats;
+        QVariantList outputStats, outputScales;
+        for(const auto *scr:effects->screens()) if(scr) outputScales.append(QVariantMap{{"name",scr->name()},{"scale",double(scr->scale())}});
         for(const auto &[loop,p]:presentations) {auto stats=summary(p.intervals);stats.insert("output",p.name);outputStats.append(stats);}
         const auto gpu=summary(gpuSamples);
-        return {{"supportedOutputScale",1.0},{"benchmarkEnabled",benchmark},{"gpuTimerSupported",gpuSupported},{"gpuTimerReason",gpuReason},{"gpuDrawSamples",gpu.value("samples")},{"gpuDrawMeanNs",gpu.value("meanNs",qulonglong(0))},{"gpuDrawP95Ns",gpu.value("p95Ns",qulonglong(0))},{"gpuDrawP99Ns",gpu.value("p99Ns",qulonglong(0))},{"allocatedFboBytes",allocatedFboBytes()},{"presentationIntervals",outputStats},{"available",busReady&&!failed},{"active",isActive()},{"protocol",1},{"kwinVersion","6.8.3"},{"supportsTrueLiquidGlass",true},{"blurPipeline","dual-kawase-v2"},{"registered",int(surfaces.size())},{"activeRegions",activeRegions},{"frames",frames},{"cpuSubmitMeanUs",frames?cpuNs/frames/1000:0},{"reason",failed?"GPU resource or shader failure":blocked()?"locked, fullscreen or compositor effect":"ready"}};
+        return {{"supportedOutputScale",4.0},{"supportsFractionalScale",true},{"outputScales",outputScales},{"benchmarkEnabled",benchmark},{"gpuTimerSupported",gpuSupported},{"gpuTimerReason",gpuReason},{"gpuDrawSamples",gpu.value("samples")},{"gpuDrawMeanNs",gpu.value("meanNs",qulonglong(0))},{"gpuDrawP95Ns",gpu.value("p95Ns",qulonglong(0))},{"gpuDrawP99Ns",gpu.value("p99Ns",qulonglong(0))},{"allocatedFboBytes",allocatedFboBytes()},{"presentationIntervals",outputStats},{"available",busReady&&!failed},{"active",isActive()},{"protocol",1},{"kwinVersion","6.8.3"},{"supportsTrueLiquidGlass",true},{"blurPipeline","dual-kawase-v2"},{"registered",int(surfaces.size())},{"activeRegions",activeRegions},{"frames",frames},{"cpuSubmitMeanUs",frames?cpuNs/frames/1000:0},{"reason",failed?"GPU resource or shader failure":blocked()?"locked, fullscreen or compositor effect":"ready"}};
     }
     QVariantMap RunSelfTest() {
         QVariantMap out;
@@ -688,6 +719,123 @@ public Q_SLOTS:
         out["tlgRefractionPixels"]=refrPx; out["tlgDispersionPixels"]=dispPx;
         out["tlgLargeSurfaceRendered"]=!isMag(&pL[(32*W+80)*4]);
         out["flipYClipInside"]=inFlip; out["flipYClipLeaked"]=leakFlip;
+
+        // P0.4 Fractional HiDPI (1.25x, 1.5x, 2.0x) FlipY scissor & subRects morphing contracts
+        auto testScaledContract=[&](double scaleVal, const Region &devClip, const QVariantMap &opts, int *insideOut, int *leakedOut, std::vector<unsigned char> *pixelsOut=nullptr) {
+            const int dW=qCeil(W*scaleVal), dH=qCeil(H*scaleVal);
+            auto sTex=GLTexture::allocate(GL_RGBA8,QSize(dW,dH)), dTex=GLTexture::allocate(GL_RGBA8,QSize(dW,dH));
+            if(!sTex || !dTex) { *insideOut=-1; *leakedOut=999; return; }
+            sTex->setFilter(GL_LINEAR); sTex->setWrapMode(GL_CLAMP_TO_EDGE);
+            std::vector<unsigned char> buf(size_t(dW*dH)*4);
+            for(int y=0;y<dH;++y) for(int x=0;x<dW;++x) {
+                const size_t idx=size_t(y*dW+x)*4;
+                buf[idx]=((x/10)%2==0)?230:35; buf[idx+1]=110; buf[idx+2]=215; buf[idx+3]=255;
+            }
+            sTex->bind(); glTexSubImage2D(GL_TEXTURE_2D,0,0,0,dW,dH,GL_RGBA,GL_UNSIGNED_BYTE,buf.data()); sTex->unbind();
+            sTex->setContentTransform(OutputTransform::FlipY);
+            dTex->setContentTransform(OutputTransform::FlipY);
+            GLFramebuffer dFbo(dTex.get());
+            BlurPyramid sPyr;
+            GLTexture *bTex=sTex.get();
+            const float bRad=float(value(opts,"blur",0,0,16))*float(scaleVal);
+            { CacheStateGuard csP; if(bRad>0.15f) { bTex=runBlurPyramid(sTex.get(),bRad,sPyr,GL_RGBA8); if(!bTex) bTex=sTex.get(); } }
+            const qreal originX=100.0, originY=200.0;
+            const Rect logicalSurf(int(originX),int(originY),W,H);
+            RenderTarget sRt(&dFbo); RenderViewport sVp(RectF(originX,originY,W,H),scaleVal,sRt,QPoint());
+            GLFramebuffer::pushFramebuffer(&dFbo); CacheStateGuard cs;
+            glViewport(0,0,dW,dH); glClearColor(1,0,1,1); glClear(GL_COLOR_BUFFER_BIT);
+            ShaderBinder binder(shader.get());
+            auto sProj=sVp.projectionMatrix();
+            sProj.translate(float(logicalSurf.x()*scaleVal),float(logicalSurf.y()*scaleVal));
+            shader->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix,sProj);
+            bindUniforms(QSize(W,H),opts,1.0,scaleVal);
+            glActiveTexture(GL_TEXTURE1); bTex->bind();
+            glActiveTexture(GL_TEXTURE0); sTex->bind();
+            const Region rtClip=mapDeviceClipToRenderTarget(sVp,devClip,logicalSurf);
+            {
+                MaterialClipGuard mc;
+                sTex->render(rtClip,QSizeF(W*scaleVal,H*scaleVal),true);
+            }
+            sTex->unbind(); glActiveTexture(GL_TEXTURE1); bTex->unbind(); glActiveTexture(GL_TEXTURE0);
+            std::vector<unsigned char> px(size_t(dW*dH)*4);
+            glReadPixels(0,0,dW,dH,GL_RGBA,GL_UNSIGNED_BYTE,px.data());
+            GLFramebuffer::popFramebuffer();
+            int inside=0, leaked=0;
+            for(int y=0;y<dH;++y) for(int x=0;x<dW;++x) {
+                const bool drawn=!isMag(&px[size_t(y*dW+x)*4]);
+                // Matches test.cpp:103 contract: render-target rect maps to glReadPixels (x, dH - 1 - y)
+                const bool expected=rtClip.contains(QPoint(x, dH - 1 - y));
+                if(drawn && expected) inside++;
+                if(drawn && !expected) leaked++;
+            }
+            *insideOut=inside; *leakedOut=leaked;
+            if(pixelsOut) *pixelsOut=std::move(px);
+        };
+
+        QVariantMap fullBoxOpts=tlg1; fullBoxOpts["radius"]=0; fullBoxOpts["blur"]=6.0;
+        int in125=0, leak125=0, in150=0, leak150=0, in200=0, leak200=0;
+        // Include off-grid 1-device-pixel damage strips at 1.25x (x=52 -> 41.6 logical) and 1.5x (x=53 -> 35.33 logical)
+        Region clip125; clip125+=Rect(52,21,1,19); clip125+=Rect(60,20,45,35);
+        Region clip150; clip150+=Rect(53,22,1,17); clip150+=Rect(70,24,50,36);
+        Region clip200(Rect(80,32,80,64));
+        testScaledContract(1.25,clip125,fullBoxOpts,&in125,&leak125);
+        testScaledContract(1.5,clip150,fullBoxOpts,&in150,&leak150);
+        testScaledContract(2.0,clip200,fullBoxOpts,&in200,&leak200);
+        out["scale125FlipYClipInside"]=in125; out["scale125FlipYClipLeaked"]=leak125;
+        out["scale150FlipYClipInside"]=in150; out["scale150FlipYClipLeaked"]=leak150;
+        out["scale200FlipYClipInside"]=in200; out["scale200FlipYClipLeaked"]=leak200;
+
+        // Analytical subRects morphing waist & outside-pill discard check at 1.25x and 2.0x
+        QVariantMap morphOpts=tlg1;
+        morphOpts["blur"]=6.0; morphOpts["blendRadius"]=16.0; morphOpts["subCount"]=2;
+        morphOpts["sub0X"]=8.0; morphOpts["sub0Y"]=2.0; morphOpts["sub0W"]=44.0; morphOpts["sub0H"]=18.0; morphOpts["sub0R"]=6.0;
+        morphOpts["sub1X"]=4.0; morphOpts["sub1Y"]=26.0; morphOpts["sub1W"]=148.0; morphOpts["sub1H"]=34.0; morphOpts["sub1R"]=12.0;
+        auto checkMorphAtScale=[&](double sc) {
+            const int dW=qCeil(W*sc), dH=qCeil(H*sc);
+            int dummyIn=0, dummyLeak=0; std::vector<unsigned char> px;
+            testScaledContract(sc,Region(Rect(0,0,dW,dH)),morphOpts,&dummyIn,&dummyLeak,&px);
+            if(px.empty()) return false;
+            auto drawnAtLogical=[&](double lx, double ly) {
+                const int dx=std::clamp(int(lx*sc),0,dW-1);
+                // In FlipY FBOs (see rbFlip above), logical y=0 maps to glReadPixels row 0
+                const int dy=std::clamp(int(ly*sc),0,dH-1);
+                return !isMag(&px[size_t(dy*dW+dx)*4]);
+            };
+            // Waist at logical (30, 23) between sub0 (bottom=20) and sub1 (top=26) must coalesce;
+            // empty bar space at logical (120, 10) beside pill and above sub1 must be discarded.
+            return drawnAtLogical(30.0, 23.0) && !drawnAtLogical(120.0, 10.0);
+        };
+        out["scale125SubRectsWaistRendered"]=checkMorphAtScale(1.25);
+        out["scale200SubRectsWaistRendered"]=checkMorphAtScale(2.0);
+
+        // Non-integer fractional output overshoot check: 800x96 physical @ 1.5x -> logical 533.333x64.0
+        // with a full-width 534x28 panel (ceil(800/1.5) == 534).
+        bool overshootOk=false;
+        {
+            auto oSrc=GLTexture::allocate(GL_RGBA8,QSize(800,96)), oCap=GLTexture::allocate(GL_RGBA8,QSize(800,42));
+            if(oSrc && oCap) {
+                GLFramebuffer oSrcFbo(oSrc.get()), oCapFbo(oCap.get());
+                if(oSrcFbo.valid() && oCapFbo.valid()) {
+                    GLFramebuffer::pushFramebuffer(&oSrcFbo);
+                    {
+                        CacheStateGuard csO;
+                        glViewport(0,0,800,96); glClearColor(0.2f,0.5f,0.8f,1.0f); glClear(GL_COLOR_BUFFER_BIT);
+                        RenderTarget oRt(&oSrcFbo);
+                        RenderViewport oVp(RectF(0,0,800.0/1.5,96.0/1.5),1.5,oRt,QPoint());
+                        const Rect panelRect(0,0,534,28);
+                        const RectF vpR=oVp.renderRect();
+                        const int bx0=std::max(panelRect.left(),int(std::ceil(vpR.left())));
+                        const int by0=std::max(panelRect.top(),int(std::ceil(vpR.top())));
+                        const int bx1=std::min(panelRect.right(),int(std::floor(vpR.right())));
+                        const int by1=std::min(panelRect.bottom(),int(std::floor(vpR.bottom())));
+                        const Rect blitRect(QPoint(bx0,by0),QSize(std::max(0,bx1-bx0),std::max(0,by1-by0)));
+                        overshootOk=!blitRect.isEmpty() && GLFramebuffer::currentFramebuffer()!=nullptr && oCapFbo.blitFromRenderTarget(oRt,oVp,blitRect,Rect(QPoint(0,0),oCap->size()));
+                    }
+                    GLFramebuffer::popFramebuffer();
+                }
+            }
+        }
+        out["fractionalOutputOvershootHandled"]=overshootOk;
         return out;
     }
     bool RegisterSurface(const QString &id,const QVariantMap &m) {
@@ -723,9 +871,9 @@ public:
                 if(w) s.damageItem=std::make_unique<BackgroundEffectItem>(w->windowItem());
             }
             if(w) {
-                if(!s.options.value("windowTitle").toString().isEmpty()) {
-                    const Rect currentFrame=w->frameGeometry().rounded();
-                    if(s.window!=currentFrame) { s.window=currentFrame; s.initialized=false; }
+                const Rect currentFrame=w->frameGeometry().rounded();
+                if(s.window!=currentFrame && (!s.options.value("windowTitle").toString().isEmpty() || approxFrameRect(w->frameGeometry(),s.window))) {
+                    s.window=currentFrame; s.initialized=false;
                 }
                 s.damageItem->setEffectBoundingRect(RectF(s.local));
                 s.damageItem->setPixelsToExpandRepaintsBelowOpaqueRegions(inhibited ? 0 : reachPixels(s));
@@ -756,15 +904,25 @@ public:
     }
     void render(const RenderTarget &target,const RenderViewport &viewport,Surface &s,const Region &region,qreal windowOpacity) {
         const auto rect=s.global();
-        if(!qFuzzyCompare(viewport.scale(),qreal(1))) return;
-        if(!viewport.renderRect().contains(RectF(rect)) || (target.texture() && target.texture()->internalFormat()!=GL_RGBA8 && target.texture()->internalFormat()!=GL_RGB10_A2)) { qWarning()<<"MACSHELL_REFRACTION unsupported target"<<rect<<viewport.renderRect()<<(viewport.transform()==OutputTransform::Normal)<< (target.texture()?target.texture()->internalFormat():0); fail(); return; }
+        const qreal scale=viewport.scale();
+        if(!validOutputScale(scale)) return;
+        const RectF vpRect=viewport.renderRect();
+        if(!vpRect.intersects(RectF(rect))) return;
+        if(target.texture() && target.texture()->internalFormat()!=GL_RGBA8 && target.texture()->internalFormat()!=GL_RGB10_A2) { qWarning()<<"MACSHELL_REFRACTION unsupported target format"<<rect<<vpRect<<(target.texture()?target.texture()->internalFormat():0); fail(); return; }
+        if(!vpRect.adjusted(-2.0,-2.0,2.0,2.0).contains(RectF(rect))) return;
+        const int bx0=std::max(rect.left(),int(std::ceil(vpRect.left())));
+        const int by0=std::max(rect.top(),int(std::ceil(vpRect.top())));
+        const int bx1=std::min(rect.right(),int(std::floor(vpRect.right())));
+        const int by1=std::min(rect.bottom(),int(std::floor(vpRect.bottom())));
+        const Rect blitRect(QPoint(bx0,by0),QSize(std::max(0,bx1-bx0),std::max(0,by1-by0)));
+        if(blitRect.isEmpty()) return;
         if(!effects->openglContext() || effects->openglContext()->isFailed()) { fail(); return; }
         QElapsedTimer timer;timer.start();
         if(!ensureShader()) return;
-        const QSize size(qCeil(rect.width()*viewport.scale()),qCeil(rect.height()*viewport.scale()));
-        if(size.width()>8192 || size.height()>8192 || qint64(size.width())*size.height()>16777216)return;
+        const QSize size=viewport.mapToDeviceCoordinatesAligned(blitRect).size();
+        if(size.width()<2 || size.height()<2 || size.width()>8192 || size.height()>8192 || qint64(size.width())*size.height()>16777216)return;
         const GLenum format=target.texture()?target.texture()->internalFormat():GL_RGBA8;
-        const float blurRadius=float(value(s.options,"blur",8,0,16));
+        const float blurRadius=float(value(s.options,"blur",8,0,16))*float(scale);
         GLTexture *blurredTex=nullptr;
         {
         CacheStateGuard state;
@@ -787,21 +945,21 @@ public:
         }
         // Coherent full-surface backdrop blit (prePaintScreen guarantees rect is painted in target)
         const Rect destination(QPoint(0,0),size);
-        if(!s.fbo->blitFromRenderTarget(target,viewport,rect,destination)) {fail();return;}
+        if(!GLFramebuffer::currentFramebuffer() || !s.fbo->blitFromRenderTarget(target,viewport,blitRect,destination)) {fail();return;}
         s.initialized=true;
         blurredTex=runBlurPyramid(s.texture.get(),blurRadius,s.pyramid,format);
         if(!blurredTex) {fail();return;}
         }
-        ShaderBinder binder(shader.get());auto projection=viewport.projectionMatrix();projection.translate(rect.x(),rect.y());
+        ShaderBinder binder(shader.get());auto projection=viewport.projectionMatrix();projection.translate(float(blitRect.x()*scale),float(blitRect.y()*scale));
         shader->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix,projection);
-        bindUniforms(rect.size(),s.options,windowOpacity);
+        bindUniforms(blitRect.size(),s.options,windowOpacity,scale,rect.topLeft()-blitRect.topLeft(),rect.size());
         glActiveTexture(GL_TEXTURE1);blurredTex->bind();
         glActiveTexture(GL_TEXTURE0);s.texture->bind();
         auto *gpuQuery=beginGpuTimer();
         {
         MaterialClipGuard clip;
-        const Region clipRegion=viewport.mapToRenderTarget(viewport.mapFromDeviceCoordinatesContained(region).intersected(rect));
-        s.texture->render(clipRegion,rect.size(),true);
+        const Region clipRegion=mapDeviceClipToRenderTarget(viewport,region,blitRect);
+        if(!clipRegion.isEmpty()) s.texture->render(clipRegion,QSizeF(blitRect.width()*scale,blitRect.height()*scale),true);
         }
         endGpuTimer(gpuQuery);
         s.texture->unbind();

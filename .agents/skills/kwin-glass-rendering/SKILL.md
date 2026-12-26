@@ -42,8 +42,10 @@ values that must survive (radius, blendRadius) are preserved explicitly.
 - Expand damage to the full glass rect when damage intersects refraction+blur
   reach; zero extra work when idle. Bounded regions only — no full-screen
   transparent glass.
-- Fractional scale currently bails (`scale != 1.0`, P0.4): do not remove the
-  gate until device-coordinate mapping passes nested tests at 1.25/1.5/2.0.
+- Fractional scale (`0.5x–4.0x`, P0.4): device damage maps via floating-point
+  `mapFromDeviceCoordinates(RectF)` → `mapToRenderTarget(RectF).rounded()`,
+  projection/quad scale by `viewport.scale()`, and `pixelScale` drives 1-device-px
+  SDF edges; nested-verified at `1.0x/1.25x/1.5x/2.0x`.
 
 ## ABI and activation safety
 

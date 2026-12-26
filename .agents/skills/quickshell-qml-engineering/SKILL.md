@@ -5,8 +5,9 @@ description: Write and review Qt 6 QML for MacShell Plasma's Quickshell shell â€
 
 # Quickshell QML Engineering
 
-Target: Quickshell 0.3.2, Qt 6.12.x, KWin 6.8.3 Wayland, 100% scale for the
-native effect (fractional scale is P0.4, gated). Pair with the global
+Target: Quickshell 0.3.2, Qt 6.12.x, KWin 6.8.3 Wayland (`1.0xâ€“2.0x` output
+scale nested-verified in P0.4; main session stays on locked `0.2.0` binary until
+approved staging + fresh login). Pair with the global
 `qt-qml` / `qt-qml-review` skills where installed.
 
 ## Conventions in this codebase

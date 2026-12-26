@@ -1088,11 +1088,17 @@ Scope {
         signal shaderError()
 
         property string materialRole: "panel"
+        property bool registerRegion: true
+        property bool advancedOverride: false
+        property var subRects: []
+        property real blendRadius: 0
         NativeGlassMaterial {
             visible: !g.liquid
             anchors.fill: parent
             cornerR: g.cornerR; dark: g.dark; tint: g.tint
             role: g.materialRole; shadowAmount: g.shadowAmt * (g.materialRole === "bar" ? 0 : 0.5)
+            registerRegion: g.registerRegion; advancedOverride: g.advancedOverride
+            subRects: g.subRects; blendRadius: g.blendRadius
         }
         Loader {
             anchors.fill: parent
@@ -4658,6 +4664,9 @@ Scope {
                 // anchors that only the dropdown menus / the tray menu write, so opening another popover (which overwrites menuX)
                 // can't move a menu that is still fading out
                 property real menuDropX: 0
+                property real menuDropW: 0
+                property real menuDropY: 3
+                property real menuDropH: 22
                 property real trayX: 0
                 property var menuModel: []
                 property string armed: ""
@@ -5012,18 +5021,27 @@ Scope {
                         else ui.loadNative(ui.nativeCurrent, false);
                     }
                 }
-                function openPop(name, x) {
+                function openPop(name, x, w, py, ph) {
                     if (pop === name) { pop = ""; return; }
                     if (name === "spot") { spCalm = spReqCalm; spReqCalm = false; }
                     menuX = x;
-                    if (name.indexOf("native:") === 0 || ["apple", "app"].indexOf(name) >= 0) menuDropX = x;
-                    if (name.indexOf("native:") === 0 || ["apple", "app", "file", "edit", "view", "window", "help"].indexOf(name) >= 0) menuModel = root.menuModelFor(name);
+                    var isDropdown = name.indexOf("native:") === 0 || ["apple", "app", "file", "edit", "view", "window", "help"].indexOf(name) >= 0;
+                    if (isDropdown) {
+                        menuDropX = x;
+                        menuDropW = w !== undefined ? w : (name === "apple" ? 28 * root.barWidgetScale : 0);
+                        menuDropY = py !== undefined ? py : Math.max(0, (root.barH - 22 * root.barWidgetScale) / 2);
+                        menuDropH = ph !== undefined ? ph : 22 * root.barWidgetScale;
+                        menuModel = root.menuModelFor(name);
+                    }
                     if (name === "cal") { var d = new Date(); calYear = d.getFullYear(); calMonth = d.getMonth(); }
                     pop = name;
                 }
-                function hoverPop(name, x) {
+                function hoverPop(name, x, w, py, ph) {
                     if (!isMenu || name === pop) return;
                     menuX = x; menuDropX = x;
+                    menuDropW = w !== undefined ? w : 0;
+                    menuDropY = py !== undefined ? py : Math.max(0, (root.barH - 22 * root.barWidgetScale) / 2);
+                    menuDropH = ph !== undefined ? ph : 22 * root.barWidgetScale;
                     menuModel = root.menuModelFor(name);
                     pop = name;
                 }
@@ -5304,7 +5322,7 @@ Scope {
                                     width: parent.width - 2
                                     height: parent.height - 6
                                     radius: 6
-                                    color: mt.open ? bpal.hover : "transparent"
+                                    color: (mt.open && !menuPop.morphActive) ? bpal.hover : "transparent"
                                 }
                                 Glyph {
                                     visible: mt.modelData.id === "apple" && root.barLogoMode === "arch"
@@ -5357,8 +5375,14 @@ Scope {
                                 MouseArea {
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    onClicked: ui.openPop(mt.modelData.id, mt.mapToItem(ui, 0, 0).x)
-                                    onEntered: ui.hoverPop(mt.modelData.id, mt.mapToItem(ui, 0, 0).x)
+                                    onClicked: {
+                                        var a = mt.mapToItem(ui, 1, 3), b = mt.mapToItem(ui, mt.width - 1, mt.height - 3);
+                                        ui.openPop(mt.modelData.id, a.x, Math.max(0, b.x - a.x), a.y, Math.max(0, b.y - a.y));
+                                    }
+                                    onEntered: {
+                                        var a = mt.mapToItem(ui, 1, 3), b = mt.mapToItem(ui, mt.width - 1, mt.height - 3);
+                                        ui.hoverPop(mt.modelData.id, a.x, Math.max(0, b.x - a.x), a.y, Math.max(0, b.y - a.y));
+                                    }
                                 }
                             }
                         }
@@ -5702,50 +5726,33 @@ Scope {
                     property real mx: 0
                     readonly property bool latchOn: ui.pop === "vol"
                     onLatchOnChanged: if (latchOn) mx = ui.menuX
-                    // same morph as the Wi-Fi popover, growing out of the speaker icon (menuX is the icon's centre here)
-    readonly property real ps: root.barPopupScale
+                    readonly property real ps: root.barPopupScale
                     readonly property real fullW: 330
                     readonly property real fullH: Math.min(volCol.height + 28, ui.height - root.barH - 40)
-                    // the rectangle it grows from (the bar icon, in screen px) and the one it grows into
-                    readonly property real srcW: 26
-                    readonly property real srcH: 22
-                    readonly property real srcX: volPop.mx - 13
-                    readonly property real srcY: Math.max(0, (root.barH - srcH) / 2)
                     readonly property real dstX: Math.max(6, Math.min(ui.width - fullW * ps - 8, volPop.mx - fullW * ps / 2))
                     readonly property real dstY: root.barH + 6
 
                     readonly property bool opening: ui.pop === "vol"
-                    property real openT: opening ? 1 : 0
-                    Behavior on openT {
-                        NumberAnimation {
-                            duration: PlasmaVisuals.motion(volPop.opening ? 520 : 220)
-                            easing.type: volPop.opening ? Easing.OutBack : Easing.InOutCubic
-                            easing.overshoot: 0.7
-                        }
+                    Spring {
+                        id: volSpring
+                        target: volPop.opening ? 1 : 0
+                        response: volPop.opening ? 0.24 : 0.16
+                        damping: 0.92
+                        animated: win.visible && !root.effectiveReduceMotion && !PlasmaVisuals.reducedMotion && !PlasmaVisuals.gaming
                     }
+                    readonly property real openT: volSpring.value
                     readonly property real t: Math.max(0, Math.min(1, openT))
-                    readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.28) / 0.55))
+                    readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.16) / 0.72))
+                    readonly property real animS: 0.92 + 0.08 * openT
 
-                    width: (srcW + (fullW * ps - srcW) * openT) / ps
-                    height: (srcH + (fullH * ps - srcH) * openT) / ps
-                    x: srcX + (dstX - srcX) * openT
-                    y: srcY + (dstY - srcY) * openT
-                    opacity: Math.min(1, t * 4)
+                    width: fullW
+                    height: fullH
+                    x: dstX + (1 - animS) * fullW * ps * 0.5
+                    y: dstY - 6 * (1 - t)
+                    opacity: Math.min(1, t * 2.5)
                     visible: openT > 0.002
-                    scale: ps
+                    scale: ps * animS
                     transformOrigin: Item.TopLeft
-
-                    // morph blur: only exists while the animation runs, so the open panel is drawn directly (crisp text)
-                    readonly property real blurAmt: Math.pow(1 - t, 1.3)
-                    readonly property bool morphing: openT > 0.002 && Math.abs(openT - 1) > 0.002
-                    layer.enabled: morphing
-                    layer.smooth: true
-                    layer.effect: MultiEffect {
-                        blurEnabled: true
-                        blurMax: 48
-                        blur: volPop.blurAmt * 0.9
-                        autoPaddingEnabled: true
-                    }
 
                     PopGlassCtx { id: volPopGlass; pop: volPop; frame: ui; source: ui.glassSrc; fullW: volPop.fullW; fullH: volPop.fullH }
                     GGlass { anchors.fill: parent; gx: volPopGlass.ctx; cornerR: Math.min(26, 8 + 18 * volPop.t); thickness: 22; shadowAmt: 0; flatInner: 1 }
@@ -5984,44 +5991,30 @@ Scope {
                     readonly property real ps: root.barPopupScale
                     readonly property real fullW: 308
                     readonly property real fullH: batCol.height + 24
-                    readonly property real srcW: 38
-                    readonly property real srcH: 22
-                    readonly property real srcX: batPop.mx - 19
-                    readonly property real srcY: Math.max(0, (root.barH - srcH) / 2)
                     readonly property real dstX: Math.max(6, Math.min(ui.width - fullW * ps - 8, batPop.mx - fullW * ps / 2))
                     readonly property real dstY: root.barH + 6
 
                     readonly property bool opening: ui.pop === "battery"
-                    property real openT: opening ? 1 : 0
-                    Behavior on openT {
-                        NumberAnimation {
-                            duration: PlasmaVisuals.motion(batPop.opening ? 520 : 220)
-                            easing.type: batPop.opening ? Easing.OutBack : Easing.InOutCubic
-                            easing.overshoot: 0.7
-                        }
+                    Spring {
+                        id: batSpring
+                        target: batPop.opening ? 1 : 0
+                        response: batPop.opening ? 0.24 : 0.16
+                        damping: 0.92
+                        animated: win.visible && !root.effectiveReduceMotion && !PlasmaVisuals.reducedMotion && !PlasmaVisuals.gaming
                     }
+                    readonly property real openT: batSpring.value
                     readonly property real t: Math.max(0, Math.min(1, openT))
-                    readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.28) / 0.55))
+                    readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.16) / 0.72))
+                    readonly property real animS: 0.92 + 0.08 * openT
 
-                    width: (srcW + (fullW * ps - srcW) * openT) / ps
-                    height: (srcH + (fullH * ps - srcH) * openT) / ps
-                    x: srcX + (dstX - srcX) * openT
-                    y: srcY + (dstY - srcY) * openT
-                    opacity: Math.min(1, t * 4)
+                    width: fullW
+                    height: fullH
+                    x: dstX + (1 - animS) * fullW * ps * 0.5
+                    y: dstY - 6 * (1 - t)
+                    opacity: Math.min(1, t * 2.5)
                     visible: openT > 0.002
-                    scale: ps
+                    scale: ps * animS
                     transformOrigin: Item.TopLeft
-
-                    readonly property real blurAmt: Math.pow(1 - t, 1.3)
-                    readonly property bool morphing: openT > 0.002 && Math.abs(openT - 1) > 0.002
-                    layer.enabled: morphing
-                    layer.smooth: true
-                    layer.effect: MultiEffect {
-                        blurEnabled: true
-                        blurMax: 48
-                        blur: batPop.blurAmt * 0.9
-                        autoPaddingEnabled: true
-                    }
 
                     PopGlassCtx { id: batPopGlass; pop: batPop; frame: ui; source: ui.glassSrc; fullW: batPop.fullW; fullH: batPop.fullH }
                     GGlass { anchors.fill: parent; gx: batPopGlass.ctx; cornerR: Math.min(26, 8 + 18 * batPop.t); thickness: 22; shadowAmt: 0; flatInner: 1 }
@@ -6390,50 +6383,35 @@ Scope {
                     Behavior on fullH { enabled: !root.notifClearing; NumberAnimation { duration: PlasmaVisuals.motion(560) ; easing.type: Easing.OutQuint } }
                     readonly property real ps: root.barPopupScale
                     readonly property real fullW: 380
-                    readonly property real srcW: 26
-                    readonly property real srcH: 22
-                    readonly property real srcX: Math.max(0, Math.min(ui.width - srcW, notifPop.mx + 1))
-                    readonly property real srcY: Math.max(0, (root.barH - srcH) / 2)
                     readonly property real dstX: Math.max(6, ui.width - fullW * ps - 8)
                     readonly property real dstY: root.barH + 6
 
                     readonly property bool merging: ui.toastsShown
                     readonly property bool opening: ui.pop === "notif"
-                    property real openT: opening ? 1 : 0
-                    Behavior on openT {
-                        enabled: !notifPop.merging
-                        NumberAnimation {
-                            duration: PlasmaVisuals.motion(notifPop.opening ? 520 : 220)
-                            easing.type: notifPop.opening ? Easing.OutBack : Easing.InOutCubic
-                            easing.overshoot: 0.7
-                        }
+                    Spring {
+                        id: notifSpring
+                        target: notifPop.opening ? 1 : 0
+                        response: notifPop.opening ? 0.24 : 0.16
+                        damping: 0.92
+                        animated: win.visible && !notifPop.merging && !root.effectiveReduceMotion && !PlasmaVisuals.reducedMotion && !PlasmaVisuals.gaming
                     }
+                    readonly property real openT: notifSpring.value
                     readonly property real t: Math.max(0, Math.min(1, openT))
-                    readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.28) / 0.55))
-                    // chrome (glass fill, header, Do Not Disturb): follows the morph, or builds in on its own while popups merge
+                    readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.16) / 0.72))
+                    // chrome (glass fill, header, Do Not Disturb): follows the spring, or builds in on its own while popups merge
                     property real chromeM: ui.pop === "notif" ? 1 : 0
                     Behavior on chromeM { NumberAnimation { duration: PlasmaVisuals.motion(320) ; easing.type: Easing.OutCubic } }
                     readonly property real chrome: merging ? chromeM : contentT
+                    readonly property real animS: notifPop.merging ? 1 : (0.92 + 0.08 * openT)
 
-                    width: (srcW + (fullW * ps - srcW) * openT) / ps
-                    height: (srcH + (fullH * ps - srcH) * openT) / ps
-                    x: srcX + (dstX - srcX) * openT
-                    y: srcY + (dstY - srcY) * openT
-                    opacity: Math.min(1, t * 4)
+                    width: fullW
+                    height: fullH
+                    x: dstX + (1 - animS) * fullW * ps * 0.5
+                    y: dstY - (notifPop.merging ? 0 : 6 * (1 - t))
+                    opacity: notifPop.merging ? 1 : Math.min(1, t * 2.5)
                     visible: openT > 0.002
-                    scale: ps
+                    scale: ps * animS
                     transformOrigin: Item.TopLeft
-
-                    readonly property real blurAmt: Math.pow(1 - t, 1.3)
-                    readonly property bool morphing: openT > 0.002 && Math.abs(openT - 1) > 0.002
-                    layer.enabled: morphing
-                    layer.smooth: true
-                    layer.effect: MultiEffect {
-                        blurEnabled: true
-                        blurMax: 48
-                        blur: notifPop.blurAmt * 0.9
-                        autoPaddingEnabled: true
-                    }
 
                     // exactly the glass + border of the Wi-Fi / Bluetooth / audio popovers (same context, blur, rim, no drop shadow, no inner shading)
                     PopGlassCtx { id: notifPopGlass; pop: notifPop; frame: ui; source: ui.glassSrc; fullW: notifPop.fullW; fullH: notifPop.fullH }
@@ -6649,12 +6627,51 @@ Scope {
                     height: menuCol.height + 14
                     x: Math.max(6, Math.min(ui.width - width * root.barPopupScale - 6, ui.menuDropX - 4))
                     y: root.barH + 3
-                    opacity: ui.isMenu ? 1 : 0
-                    visible: opacity > 0
-                    scale: root.barPopupScale * (ui.isMenu ? 1 : 0.97)
+                    Spring {
+                        id: menuSpring
+                        target: ui.isMenu ? 1 : 0
+                        response: ui.isMenu ? 0.18 : 0.12
+                        damping: 0.96
+                        animated: win.visible && !root.effectiveReduceMotion && !PlasmaVisuals.reducedMotion && !PlasmaVisuals.gaming
+                    }
+                    opacity: Math.max(0, Math.min(1, menuSpring.value * 1.6))
+                    visible: opacity > 0.002
+                    scale: root.barPopupScale * (0.97 + 0.03 * menuSpring.value)
                     transformOrigin: Item.TopLeft
-                    Behavior on opacity { NumberAnimation { duration: PlasmaVisuals.motion(90) } }
-                    Behavior on scale { NumberAnimation { duration: PlasmaVisuals.motion(110) ; easing.type: Easing.OutCubic } }
+
+                    // P0.3 MacBar dropdown liquid morphing: in borderless True Liquid Glass mode, register a
+                    // single coalesced SDF union of the active Menu Bar title pill (sub0) and dropdown body
+                    // (sub1). When root.barGlass is active (frosted-bar / always-filled), barGlassStrip already
+                    // owns 0..barH so menuMorphRegion stays strictly bounded to menuPop without overlap.
+                    readonly property bool morphWanted: !root.liquidActive && !root.barGlass && PlasmaVisuals.trueLiquidGlass && ui.menuDropW > 0
+                    readonly property bool morphActive: morphWanted && menuMorphRegion.advancedActive
+                    readonly property real effS: Math.max(0.01, menuPop.scale)
+                    readonly property real unionX: morphWanted ? Math.min(menuPop.x, ui.menuDropX) : menuPop.x
+                    readonly property real unionY: morphWanted ? Math.min(menuPop.y, ui.menuDropY) : menuPop.y
+                    readonly property real unionR: morphWanted ? Math.max(menuPop.x + menuPop.width * effS, ui.menuDropX + ui.menuDropW) : (menuPop.x + menuPop.width * effS)
+                    readonly property real unionB: morphWanted ? Math.max(menuPop.y + menuPop.height * effS, ui.menuDropY + ui.menuDropH) : (menuPop.y + menuPop.height * effS)
+                    Item {
+                        id: menuMorphTarget
+                        x: (menuPop.unionX - menuPop.x) / menuPop.effS
+                        y: (menuPop.unionY - menuPop.y) / menuPop.effS
+                        width: (menuPop.unionR - menuPop.unionX) / menuPop.effS
+                        height: (menuPop.unionB - menuPop.unionY) / menuPop.effS
+                        property bool dark: root.panelDarkMode
+                    }
+                    NativeGlassRegion {
+                        id: menuMorphRegion
+                        target: menuMorphTarget
+                        enabled: !root.liquidActive
+                        logicalRadius: 14 * Number(PlasmaVisuals.options.radius)
+                        blendRadius: menuPop.morphWanted ? 18 * menuPop.effS : 0
+                        subRects: menuPop.morphWanted ? [
+                            { x: ui.menuDropX - menuPop.unionX, y: ui.menuDropY - menuPop.unionY,
+                              w: ui.menuDropW, h: ui.menuDropH, r: 6 * root.barWidgetScale },
+                            { x: menuPop.x - menuPop.unionX, y: menuPop.y - menuPop.unionY,
+                              w: menuPop.width * menuPop.effS, h: menuPop.height * menuPop.effS,
+                              r: 14 * Number(PlasmaVisuals.options.radius) * menuPop.effS }
+                        ] : []
+                    }
 
                     LGlass {
                         anchors.fill: parent
@@ -6662,6 +6679,8 @@ Scope {
                         shaderUrl: root.glassShaderUrl
                         liquid: root.liquidActive
                         dark: root.panelDarkMode
+                        registerRegion: false
+                        advancedOverride: menuMorphRegion.advancedActive
                         bx: menuPop.x; by: menuPop.y
                         capScale: root.barPopupScale
                         magnifyMul: 0
@@ -6680,9 +6699,9 @@ Scope {
                         debug: root.glassDebug
                         onShaderError: root.glassState = "failed"
                     }
-                    // dark mode: Dock-label style dark tint over the glass
+                    // dark mode: Dock-label style dark tint over the glass (suppressed when True Liquid Glass owns the unified morphed SDF)
                     Rectangle {
-                        visible: root.panelDarkMode
+                        visible: root.panelDarkMode && !menuPop.morphActive
                         anchors.fill: parent
                         radius: 14
                         gradient: Gradient {
@@ -6692,6 +6711,7 @@ Scope {
                     }
                     MenuBorder {
                         id: menuBorder
+                        visible: !menuPop.morphActive
                         z: 2
                         anchors.fill: parent
                         cornerR: 14
@@ -7269,56 +7289,36 @@ Scope {
                     property real mx: 0
                     readonly property bool latchOn: ui.pop === "wifi"
                     onLatchOnChanged: if (latchOn) mx = ui.menuX
-                    // ── morph: the popover is ONE glass shape that grows out of the Wi-Fi icon (or the Control Center tile)
-                    // into the full menu, while the whole thing starts out of focus and sharpens as it opens. Closing folds it
-                    // back into the icon and blurs it out again.
+                    // zero-FBO damped spring popover reveal tracked directly by NativeGlassRegion.sceneRect
                     readonly property real ps: root.barPopupScale
                     readonly property real fullW: 320
                     readonly property real fullH: (wifiLoad.item ? wifiLoad.item.height : 120) + 24
                     readonly property bool fromCC: wifiPop.mx >= ui.width - 1
-                    // the rectangle it grows from (in screen px)
-                    readonly property real srcW: fromCC ? 44 : 26
-                    readonly property real srcH: fromCC ? 30 : 22
-                    readonly property real srcX: fromCC ? ui.width - 64 : wifiPop.mx + 1
-                    readonly property real srcY: fromCC ? root.barH + 36 : Math.max(0, (root.barH - 22) / 2)
-                    // the rectangle it grows into
                     readonly property real dstX: Math.max(6, Math.min(ui.width - fullW * ps - 8, wifiPop.mx + 14 - fullW * ps / 2))
                     readonly property real dstY: root.barH + 6
 
                     readonly property bool opening: ui.pop === "wifi"
-                    property real openT: opening ? 1 : 0
-                    Behavior on openT {
-                        NumberAnimation {
-                            duration: PlasmaVisuals.motion(wifiPop.opening ? 520 : 220)
-                            easing.type: wifiPop.opening ? Easing.OutBack : Easing.InOutCubic
-                            easing.overshoot: 0.7
-                        }
+                    Spring {
+                        id: wifiSpring
+                        target: wifiPop.opening ? 1 : 0
+                        response: wifiPop.opening ? 0.24 : 0.16
+                        damping: 0.92
+                        animated: win.visible && !root.effectiveReduceMotion && !PlasmaVisuals.reducedMotion && !PlasmaVisuals.gaming
                     }
+                    readonly property real openT: wifiSpring.value
                     // clamped copy for things that must not overshoot
                     readonly property real t: Math.max(0, Math.min(1, openT))
-                    // the size follows openT (so the spring overshoots a touch), the content fades in a little later
-                    readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.28) / 0.55))
+                    readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.16) / 0.72))
+                    readonly property real animS: 0.92 + 0.08 * openT
 
-                    width: (srcW + (fullW * ps - srcW) * openT) / ps
-                    height: (srcH + (fullH * ps - srcH) * openT) / ps
-                    x: srcX + (dstX - srcX) * openT
-                    y: srcY + (dstY - srcY) * openT
-                    opacity: Math.min(1, t * 4)
+                    width: fullW
+                    height: fullH
+                    x: dstX + (1 - animS) * fullW * ps * 0.5
+                    y: dstY - 6 * (1 - t)
+                    opacity: Math.min(1, t * 2.5)
                     visible: openT > 0.002
-                    scale: ps
+                    scale: ps * animS
                     transformOrigin: Item.TopLeft
-
-                    // morph blur: only exists while the animation runs, so the open popover is drawn directly (crisp text)
-                    readonly property real blurAmt: Math.pow(1 - t, 1.3)
-                    readonly property bool morphing: openT > 0.002 && Math.abs(openT - 1) > 0.002
-                    layer.enabled: morphing
-                    layer.smooth: true
-                    layer.effect: MultiEffect {
-                        blurEnabled: true
-                        blurMax: 48
-                        blur: wifiPop.blurAmt * 0.9
-                        autoPaddingEnabled: true
-                    }
 
                     PopGlassCtx { id: wifiPopGlass; pop: wifiPop; fromCC: wifiPop.fromCC; frame: ui; source: ui.glassSrc; fullW: wifiPop.fullW; fullH: wifiPop.fullH }
                     GGlass { anchors.fill: parent; gx: wifiPopGlass.ctx; cornerR: Math.min(26, 8 + 18 * wifiPop.t); thickness: 22; shadowAmt: 0; flatInner: 1 }
@@ -7578,51 +7578,34 @@ Scope {
                     property real mx: 0
                     readonly property bool latchOn: ui.pop === "bt"
                     onLatchOnChanged: if (latchOn) mx = ui.menuX
-                    // same morph as the Wi-Fi popover: one glass shape grows out of the bluetooth icon, blurred, and sharpens
-                    // as it opens; closing folds it back into the icon.
-    readonly property real ps: root.barPopupScale
+                    // zero-FBO damped spring popover reveal tracked directly by NativeGlassRegion.sceneRect
+                    readonly property real ps: root.barPopupScale
                     readonly property real fullW: 320
                     readonly property real fullH: (btLoad.item ? btLoad.item.height : 120) + 24
-                    // the rectangle it grows from (the bar icon, in screen px) and the one it grows into
-                    readonly property real srcW: 26
-                    readonly property real srcH: 22
-                    readonly property real srcX: btPop.mx + 1
-                    readonly property real srcY: Math.max(0, (root.barH - srcH) / 2)
                     readonly property real dstX: Math.max(6, Math.min(ui.width - fullW * ps - 8, btPop.mx + 14 - fullW * ps / 2))
                     readonly property real dstY: root.barH + 6
 
                     readonly property bool opening: ui.pop === "bt"
-                    property real openT: opening ? 1 : 0
-                    Behavior on openT {
-                        NumberAnimation {
-                            duration: PlasmaVisuals.motion(btPop.opening ? 520 : 220)
-                            easing.type: btPop.opening ? Easing.OutBack : Easing.InOutCubic
-                            easing.overshoot: 0.7
-                        }
+                    Spring {
+                        id: btSpring
+                        target: btPop.opening ? 1 : 0
+                        response: btPop.opening ? 0.24 : 0.16
+                        damping: 0.92
+                        animated: win.visible && !root.effectiveReduceMotion && !PlasmaVisuals.reducedMotion && !PlasmaVisuals.gaming
                     }
+                    readonly property real openT: btSpring.value
                     readonly property real t: Math.max(0, Math.min(1, openT))
-                    readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.28) / 0.55))
+                    readonly property real contentT: Math.max(0, Math.min(1, (openT - 0.16) / 0.72))
+                    readonly property real animS: 0.92 + 0.08 * openT
 
-                    width: (srcW + (fullW * ps - srcW) * openT) / ps
-                    height: (srcH + (fullH * ps - srcH) * openT) / ps
-                    x: srcX + (dstX - srcX) * openT
-                    y: srcY + (dstY - srcY) * openT
-                    opacity: Math.min(1, t * 4)
+                    width: fullW
+                    height: fullH
+                    x: dstX + (1 - animS) * fullW * ps * 0.5
+                    y: dstY - 6 * (1 - t)
+                    opacity: Math.min(1, t * 2.5)
                     visible: openT > 0.002
-                    scale: ps
+                    scale: ps * animS
                     transformOrigin: Item.TopLeft
-
-                    // morph blur: only exists while the animation runs, so the open panel is drawn directly (crisp text)
-                    readonly property real blurAmt: Math.pow(1 - t, 1.3)
-                    readonly property bool morphing: openT > 0.002 && Math.abs(openT - 1) > 0.002
-                    layer.enabled: morphing
-                    layer.smooth: true
-                    layer.effect: MultiEffect {
-                        blurEnabled: true
-                        blurMax: 48
-                        blur: btPop.blurAmt * 0.9
-                        autoPaddingEnabled: true
-                    }
 
                     PopGlassCtx { id: btPopGlass; pop: btPop; frame: ui; source: ui.glassSrc; fullW: btPop.fullW; fullH: btPop.fullH }
                     GGlass { anchors.fill: parent; gx: btPopGlass.ctx; cornerR: Math.min(26, 8 + 18 * btPop.t); thickness: 22; shadowAmt: 0; flatInner: 1 }
@@ -7781,31 +7764,19 @@ Scope {
                     // settles, while the controls stretch up into place one row after another. Closing is quick and flat.
                     readonly property bool opening: ui.pop === "cc"
                     property int openSeq: 0
-                    property real openT: opening ? 1 : 0
-                    Behavior on openT {
-                        NumberAnimation {
-                            duration: PlasmaVisuals.motion(cc.opening ? 520 : 150)
-                            easing.type: cc.opening ? Easing.OutBack : Easing.OutCubic
-                            easing.overshoot: 1.5
-                        }
+                    Spring {
+                        id: ccSpring
+                        target: cc.opening ? 1 : 0
+                        response: cc.opening ? 0.24 : 0.15
+                        damping: 0.90
+                        animated: win.visible && !root.effectiveReduceMotion && !PlasmaVisuals.reducedMotion && !PlasmaVisuals.gaming
                     }
+                    readonly property real openT: ccSpring.value
                     opacity: Math.max(0, Math.min(1, openT * 2.2))
-                    visible: opacity > 0
-                    // morph: the panel grows out of the button a little while it springs open
-                    scale: root.barPopupScale * (0.94 + 0.06 * Math.min(1.0, openT))
+                    visible: opacity > 0.002
+                    // zero-FBO damped spring: NativeGlassRegion.sceneRect tracks scale directly without transient MultiEffect blur layers
+                    scale: root.barPopupScale * (0.94 + 0.06 * openT)
                     transformOrigin: Item.TopRight
-                    // morph blur: the whole panel starts out of focus and sharpens as it opens; on close it blurs out again.
-                    // The layer only exists while the animation runs, so the open panel is drawn directly (crisp text, no extra pass).
-                    readonly property real blurAmt: Math.pow(Math.max(0, 1 - Math.min(1, openT)), 1.4)
-                    readonly property bool morphing: openT > 0.002 && Math.abs(openT - 1) > 0.002
-                    layer.enabled: morphing
-                    layer.smooth: true
-                    layer.effect: MultiEffect {
-                        blurEnabled: true
-                        blurMax: 40
-                        blur: cc.blurAmt * 0.85
-                        autoPaddingEnabled: true
-                    }
                     // the panel itself never moves above the bar (the menu bar is transparent, so anything that did would
                     // show straight through it). The motion lives in the controls: they slide up into place inside it.
                     onOpeningChanged: if (opening) openSeq++
@@ -10417,32 +10388,17 @@ Scope {
                     // ── Applications panel ──
                     Item {
                         id: appsPanel
-                        opacity: ui.spMode === "apps" ? 1 : 0
-                        visible: opacity > 0
-                        scale: ui.spMode === "apps" ? 1 : 0.96
+                        Spring {
+                            id: appsSpring
+                            target: ui.spMode === "apps" ? 1 : 0
+                            response: ui.spMode === "apps" ? 0.22 : 0.15
+                            damping: 0.94
+                            animated: spotWin.openish && !root.effectiveReduceMotion && !PlasmaVisuals.reducedMotion && !PlasmaVisuals.gaming
+                        }
+                        opacity: Math.max(0, Math.min(1, appsSpring.value))
+                        visible: opacity > 0.002
+                        scale: 0.96 + 0.04 * appsSpring.value
                         transformOrigin: Item.Top
-                        Behavior on opacity { NumberAnimation { duration: PlasmaVisuals.motion(240) ; easing.type: Easing.OutCubic } }
-                        Behavior on scale { NumberAnimation { duration: PlasmaVisuals.motion(200) ; easing.type: Easing.OutCubic } }
-                        // morph blur: the panel comes into focus as it fades in (a touch slower than the fade, so the blur is
-                        // still resolving as the panel lands) and softens again as it leaves. The layer only exists while this
-                        // runs, so the open panel is drawn directly: crisp text, no extra render pass. "Reduce motion" skips it.
-                        property real focusT: ui.spMode === "apps" ? 1 : 0
-                        Behavior on focusT {
-                            NumberAnimation {
-                                duration: PlasmaVisuals.motion(root.effectiveReduceMotion ? 0 : (ui.spMode === "apps" ? 380 : 200))
-                                easing.type: ui.spMode === "apps" ? Easing.OutCubic : Easing.InQuad
-                            }
-                        }
-                        readonly property real blurAmt: Math.pow(Math.max(0, 1 - focusT), 1.5)
-                        readonly property bool morphing: !root.reduceMotion && focusT > 0.002 && focusT < 0.998
-                        layer.enabled: morphing
-                        layer.smooth: true
-                        layer.effect: MultiEffect {
-                            blurEnabled: true
-                            blurMax: 48
-                            blur: appsPanel.blurAmt * 0.9
-                            autoPaddingEnabled: true
-                        }
                         width: spot.width
                         height: Math.min(64 + appsCol.height + 14, 520)
                         GGlass { anchors.fill: parent; gx: spg; cornerR: 32; thickness: 34; strengthMul: 1.0; shadowAmt: 0.22 }

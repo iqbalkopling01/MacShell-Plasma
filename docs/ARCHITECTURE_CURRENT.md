@@ -13,7 +13,7 @@ evidence: `VALIDATION.md`, `FEATURE_MATRIX.md`.
 | KWin bridge | `kwin/main.js` scripting | Window UUID identity, geometry/actions, desktop/activity/output filters | Stale/ambiguous targets rejected |
 | Backend | `backend/macshell-plasma-bridge`, `bridge_core.py`, `appmenu.py` (Python + D-Bus) | TaskManager/appmenu transport, bounded async calls | Stale-window/owner checks; marker released on disconnect |
 | Glass controller | `backend/glass.py` | Preferences (profile/renderer/variant/options), surface registry, effect acknowledgement, fallback | Unacknowledged ⇒ Native Blur; lock/fullscreen/gaming suspend |
-| Native effect | `effects/macshell-refraction/refraction.cpp` (optional, exact KWin 6.8.3 ABI, 100% scale) | Advanced + True Liquid Glass refraction, `dual-kawase-v2`, SDF `subRects` | Unknown ABI/scale stays disabled; clipping guard contract-tested |
+| Native effect | `effects/macshell-refraction/refraction.cpp` (optional, exact KWin 6.8.3 ABI, `0.5x–4.0x` output scale; nested-qualified at `1.0x/1.25x/1.5x/2.0x`) | Advanced + True Liquid Glass refraction, `dual-kawase-v2`, SDF `subRects` | Unknown ABI/out-of-range scale stays disabled; clipping & HiDPI contracts self-tested |
 | Integrations | `integrations/*.py` | KDE-guarded reversible config: appearance, CSD/GTK, OSD policy, plasma services, shortcuts | Clean no-op outside KDE; CAS restore of owned values only |
 | Packaging | `packaging/*.py`, `install-plasma.sh` | Transactional install/doctor/uninstall, recovery, public export | Backups + concurrent-write checks; no system packages/effect activation |
 | Themes | `themes/` (SDDM, lock preview), `newthemes/` (GTK pair) | Login/lock visuals, GTK traffic lights | KScreenLocker remains sole auth boundary |

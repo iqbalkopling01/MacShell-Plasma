@@ -8,8 +8,10 @@ Suites and commands: `docs/QUALITY_GATES.md`; skill:
 - CI is headless (packaging + integrations + backend on private bus + Node
   contracts + temp-HOME smoke + public export). It is not compositor
   qualification.
-- Integrations tests need KDE host tools (`kwriteconfig6`, dolphin kcfg,
-  adw-gtk3) and `python3-dbus`/`python3-gi`; absence = BLOCKED, not PASS.
+- Integrations tests use real `kwriteconfig6` on KDE hosts and hermetic temp-HOME
+  fixtures on headless Ubuntu CI runners (`python3-dbus`, `python3-gi`,
+  `python3-pyqt6`, `dbus-x11`); `plasma_shortcuts.py` guards non-KDE / offline-bus
+  `restore` cleanly without D-Bus auto-activating `kglobalacceld`.
 - Recovery: installer journals managed destinations; uninstall restores only
   still-owned values (CAS) and preserves later user edits. Renderer rollback:
   `renderer-rollback.sh` / `renderer-disable.sh`; emergency TTY disable must

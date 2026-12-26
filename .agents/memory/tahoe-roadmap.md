@@ -9,11 +9,18 @@ status snapshot only — update it when a status actually changes.
 - P0.1 OSD suppression + Tahoe HUD and P0.2 borderless Menu Bar + Clear/Tinted:
   implemented in `1659ef4`; unit/contract tests pass; main-desktop acceptance
   NOT TESTED yet.
-- P0.3 `subRects` morphing: IN PROGRESS. Spotlight pill↔results wiring landed
-  2026-12-17 (unit/contract/synthetic verified; nested + main acceptance NOT
-  TESTED). Dock preview translucency and popover FBO removal remain.
-- P0.4 fractional HiDPI: TODO, scale gate stays until nested tests pass.
+- P0.3 `subRects` morphing & surface unification: IMPLEMENTED (unit/contract,
+  `qmllint` + `qmlcachegen` 64/64, and live `MacShell/shell.qml` nested KWin
+  6.8.3 @ `1.25x` verified; main-desktop acceptance NOT TESTED). Includes
+  Spotlight pill↔results morph, MacBar active dropdown pill↔menu morph,
+  translucent Dock `GroupedWindowPreview` cards + rounded capture mask + close
+  (`×`) pill + spring hover, and zero-FBO `Spring` curves across all 7 popovers.
+- P0.4 fractional HiDPI (`1.25x`/`1.5x`/`2.0x` in `refraction.cpp`): IMPLEMENTED
+  (`RunSelfTest()` pixel-readback + warmed-up nested KWin 6.8.3 Intel UHD G1
+  benchmark PASS across `1.0x/1.25x/1.5x/2.0x`, `P95 = 16.67 ms`, `0` frames >
+  20 ms; main-compositor staging & main-desktop acceptance NOT TESTED).
 - P1.1–P1.5 (Spotlight tabs/Klipper, Control Center overhaul, capture HUD,
   KDE Connect/Live Activities, dynamic wallpaper): TODO.
 - P2.1–P2.4 (tiling popover, SDDM Qt6 port, widgets, portal helper): TODO.
-- Design score baseline: 66/100 (`docs/TAHOE_DESIGN_SCORECARD.md`), target ≥80.
+- Design score: 70.75/100 after Sprint 2 nested verification (baseline 66/100,
+  `docs/TAHOE_DESIGN_SCORECARD.md`), target ≥80.

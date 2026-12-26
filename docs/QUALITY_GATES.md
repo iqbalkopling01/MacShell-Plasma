@@ -17,6 +17,7 @@ node backend/tests/dock_identity.test.cjs
 node backend/tests/dock_visibility.test.cjs
 node backend/tests/qml_adapter.test.cjs
 node backend/tests/control_center.test.cjs
+node backend/tests/glass_morph.test.cjs
 node kwin/tests/bridge.test.cjs
 python3 packaging/smoke.py   # temp-HOME install/doctor/uninstall
 python3 scripts/check-port.py --qmllint <qt>/bin/qmllint \
@@ -24,10 +25,12 @@ python3 scripts/check-port.py --qmllint <qt>/bin/qmllint \
 python3 packaging/public_export.py --output <dir>
 ```
 
-Prerequisites: Node 22+, `python3-dbus`, `python3-gi`, `dbus-x11` (CI);
-integrations additionally need KDE host tools (`kwriteconfig6`, dolphin kcfg,
-adw-gtk3). QML syntax/bytecode via Qt 6.12 tools; full QML runtime needs
-Quickshell. Shader bundles: `scripts/check-shaders.py` (+ PySide6/qsb).
+Prerequisites: Node 22+, `python3-dbus`, `python3-gi`, `python3-pyqt6`, `dbus-x11` (CI).
+`integrations/` uses real `kwriteconfig6` when installed on KDE hosts and hermetic
+isolated-HOME fixtures when running on headless non-KDE CI runners; live KDE
+integration acceptance remains separate from mocked CI unit tests. QML
+syntax/bytecode via Qt 6.12 tools; full QML runtime needs Quickshell. Shader
+bundles: `scripts/check-shaders.py` (+ PySide6/qsb).
 
 ## Gates
 

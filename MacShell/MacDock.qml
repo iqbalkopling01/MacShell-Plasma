@@ -4706,6 +4706,9 @@ Scope {
                         PlasmaBackend.action({action:"focus", windowId:windowId});
                         ui.closePreview();
                     }
+                    onCloseRequested: windowId => {
+                        PlasmaBackend.action({action:"close", windowId:windowId});
+                    }
                     onDismissed: ui.closePreview()
                 }
                 // pointer x, followed EXACTLY (no animation). This used to ease over 55 ms, restarted on every pointer event: moving
