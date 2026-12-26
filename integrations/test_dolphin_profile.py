@@ -1,10 +1,23 @@
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 import appearance
 import dolphin_profile as profile
+from test_appearance import emulate_kwriteconfig6
+
+SYNTHETIC_DOLPHIN_KCFG = """<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <group name="General">
+    <entry name="AlwaysShowTabBar" type="Bool"/>
+    <entry name="ShowZoomSlider" type="Bool"/>
+    <entry name="EditableUrl" type="Bool"/>
+  </group>
+</kcfg>
+"""
 
 class DolphinProfileTests(unittest.TestCase):
     def setUp(self):
@@ -13,9 +26,26 @@ class DolphinProfileTests(unittest.TestCase):
         self.env.start()
         self.owner=patch.object(appearance,'session_owner',return_value=True)
         self.owner.start()
+        self.schema_file=self.root/'dolphin_generalsettings.kcfg'
+        self.schema_file.write_text(SYNTHETIC_DOLPHIN_KCFG)
+        self.schema_patch=patch.object(profile,'SCHEMA',self.schema_file)
+        self.schema_patch.start()
+        self.runner=patch.object(appearance,'run',side_effect=self._run_command)
+        self.runner.start()
         self.path=self.root/'dolphinrc'
         self.path.write_text('[General]\nAlwaysShowTabBar=false\nHomeUrl=/synthetic/preserve\n[Unrelated]\nValue=keep\n')
-    def tearDown(self): self.owner.stop();self.env.stop();self.tmp.cleanup()
+    def tearDown(self): self.runner.stop();self.schema_patch.stop();self.owner.stop();self.env.stop();self.tmp.cleanup()
+    def _run_command(self, argv):
+        if argv[0] == 'kwriteconfig6':
+            if shutil.which('kwriteconfig6'):
+                result = subprocess.run(argv, capture_output=True, text=True,
+                    env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS='unix:path=/nonexistent'))
+                if result.returncode:
+                    raise appearance.AppearanceError(result.stderr)
+            else:
+                emulate_kwriteconfig6(argv)
+            return ''
+        raise AssertionError(f'Unexpected external command in unit test: {argv}')
     def test_non_kde_session_can_plan_but_cannot_mutate(self):
         before=self.path.read_bytes()
         self.owner.stop()
@@ -48,5 +78,9 @@ class DolphinProfileTests(unittest.TestCase):
     def test_unknown_schema_refused(self):
         schema=self.root/'schema';schema.write_text('<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"/>')
         with patch.object(profile,'SCHEMA',schema),self.assertRaises(appearance.AppearanceError):profile.update('apply')
+        self.assertFalse(profile.journal_path().exists())
+    def test_missing_schema_file_refused(self):
+        with patch.object(profile,'SCHEMA',self.root/'nonexistent.kcfg'),self.assertRaises(FileNotFoundError):
+            profile.update('apply')
         self.assertFalse(profile.journal_path().exists())
 if __name__=='__main__':unittest.main()

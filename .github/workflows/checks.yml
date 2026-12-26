@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '22'
       - name: System Python test dependencies
-        run: sudo apt-get update && sudo apt-get install -y python3-dbus python3-gi dbus-x11
+        run: sudo apt-get update && sudo apt-get install -y python3-dbus python3-gi python3-pyqt6 dbus-x11
       - name: Packaging and mocked integrations
         run: |
           /usr/bin/python3 -m unittest discover -s packaging/tests -v

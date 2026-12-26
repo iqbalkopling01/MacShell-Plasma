@@ -17,7 +17,13 @@ class CsdAssets(unittest.TestCase):
             'MACSHELL_PLASMA_CONFIG_DIR': str(self.root/'state'),
         })
         self.env.start()
-        self.base = patch.object(csd,'base_path',return_value=Path('/usr/share/themes/adw-gtk3'))
+        for base_theme in ('adw-gtk3', 'adw-gtk3-dark'):
+            for version in ('3.0', '4.0'):
+                css_file = self.root / '.themes' / base_theme / f'gtk-{version}/gtk.css'
+                css_file.parent.mkdir(parents=True, exist_ok=True)
+                css_file.write_text('/* synthetic adw-gtk3 fixture */\n')
+        self.base_theme_dir = (self.root / '.themes/adw-gtk3').resolve()
+        self.base = patch.object(csd,'base_path',return_value=self.base_theme_dir)
         self.base.start()
         self.owner = patch.object(csd.appearance, 'session_owner', return_value=True)
         self.owner.start()
@@ -43,7 +49,7 @@ class CsdAssets(unittest.TestCase):
         csd.install();csd.install()
         css=(csd.destination()/'macshell-gtk/gtk-3.0/gtk.css').read_text()
         self.assertNotIn('@BASE@',css)
-        self.assertIn('file:///usr/share/themes/adw-gtk3',css)
+        self.assertIn(self.base_theme_dir.as_uri(),css)
 
     def test_preexisting_theme_is_not_overwritten(self):
         target=csd.destination()/'macshell-gtk/index.theme';target.parent.mkdir(parents=True);target.write_text('user asset')

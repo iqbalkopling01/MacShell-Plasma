@@ -29,8 +29,11 @@ def main() -> int:
     if shutil.which("node"):
         checks += [
             ("Dock identity and duplicate window-cell regression", ["node", "backend/tests/dock_identity.test.cjs"], env),
+            ("Dock visibility and busy-overlap regression", ["node", "backend/tests/dock_visibility.test.cjs"], env),
             ("KWin JavaScript contract (mocked KWin)", ["node", "kwin/tests/bridge.test.cjs"], env),
             ("QML adapter JavaScript contract (model stand-ins)", ["node", "backend/tests/qml_adapter.test.cjs"], env),
+            ("Control Center JavaScript contract", ["node", "backend/tests/control_center.test.cjs"], env),
+            ("Liquid Glass morphing and P0.3 surface contract", ["node", "backend/tests/glass_morph.test.cjs"], env),
         ]
     smoke = [sys.executable, "packaging/smoke.py"]
     if options.qmllint:

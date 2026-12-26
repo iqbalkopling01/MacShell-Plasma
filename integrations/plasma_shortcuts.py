@@ -35,11 +35,19 @@ def atomic_json(path, value):
     temporary.replace(path)
 
 
+def kde_session_active():
+    if os.environ.get("MACSHELL_NESTED_REFRACTION") == "1" or os.environ.get("WAYLAND_DISPLAY") == "macshell-refraction-nested":
+        return False
+    return "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":")
+
+
 class NativeAPI:
     def __init__(self):
         import dbus
         self.dbus = dbus
         self.bus = dbus.SessionBus()
+        if not self.bus.name_has_owner("org.kde.kglobalaccel"):
+            raise RuntimeError("KDE global shortcuts service (org.kde.kglobalaccel) is not active")
         self.api = dbus.Interface(self.bus.get_object("org.kde.kglobalaccel", "/kglobalaccel"), "org.kde.KGlobalAccel")
     def get(self, action): return [int(x) for x in self.api.shortcut(action) if int(x)]
     def owner(self, key): return [str(x) for x in self.api.action(key)]
@@ -121,18 +129,33 @@ def main(argv=None):
     a = p.parse_args(argv)
     config = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home()/".config")))/"macshell-plasma/shortcuts.json"
     state = Path(os.environ.get("XDG_STATE_HOME", str(Path.home()/".local/state")))/"macshell-plasma-shortcuts/lease.json"
+    if not kde_session_active():
+        if a.mode == "restore":
+            result = {"ok": True, "restored": False}
+        elif a.mode == "status":
+            result = {"ok": True, "active": False, "shortcuts": Manager(None, config, state).preferences(), "defaults": DEFAULTS, "audit": {}}
+        else:
+            raise RuntimeError("KDE global shortcuts require an active KDE session")
+        print(json.dumps(result, ensure_ascii=False)); return 0
     state.parent.mkdir(parents=True, exist_ok=True)
     with (state.parent/"lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        manager = Manager(NativeAPI(), config, state)
-        if a.mode == "status": result = manager.status()
-        elif a.mode == "restore": result = manager.restore()
+        if a.mode == "restore":
+            try:
+                api = NativeAPI()
+            except Exception:
+                result = {"ok": True, "restored": False}
+            else:
+                result = Manager(api, config, state).restore()
         else:
-            prefs = dict(DEFAULTS) if a.mode == "reset" else manager.preferences()
-            if a.mode == "set":
-                if a.name is None: p.error("set requires primary or alternate")
-                prefs[a.name] = a.value
-            result = manager.apply(prefs)
+            manager = Manager(NativeAPI(), config, state)
+            if a.mode == "status": result = manager.status()
+            else:
+                prefs = dict(DEFAULTS) if a.mode == "reset" else manager.preferences()
+                if a.mode == "set":
+                    if a.name is None: p.error("set requires primary or alternate")
+                    prefs[a.name] = a.value
+                result = manager.apply(prefs)
     print(json.dumps(result, ensure_ascii=False)); return 0
 
 if __name__ == "__main__":
