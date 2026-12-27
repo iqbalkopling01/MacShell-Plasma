@@ -45,14 +45,23 @@ const workspace = {stackingOrder: [a, b, panel, hiddenTask], screens: [screen], 
 
 const snapshots = [];
 const completions = [];
+const shortcutCalls = [];
+const registeredShortcuts = {};
 let next;
 function callDBus(_service, _path, _interface, method, ...args) {
     if (method === "PublishState") snapshots.push(JSON.parse(args[0]));
     else if (method === "NextAction") next = args[0];
     else if (method === "Complete") completions.push({...JSON.parse(args[1]), requestId: args[0]});
+    else if (method === "SpotlightToggle" || method === "GlassFallback" || method === "CaptureHudToggle") shortcutCalls.push(method);
     else throw new Error("Unexpected D-Bus method " + method);
 }
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8"), {workspace, QTimer, callDBus, console, registerShortcut(){return true;}});
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8"), {
+    workspace, QTimer, callDBus, console,
+    registerShortcut(name, text, key, cb) { registeredShortcuts[name] = {text, key, cb}; return true; }
+});
+assert.ok(registeredShortcuts["macshell-capture-hud"], "KWin bridge must register macshell-capture-hud shortcut");
+registeredShortcuts["macshell-capture-hud"].cb();
+assert.ok(shortcutCalls.includes("CaptureHudToggle"), "macshell-capture-hud must invoke CaptureHudToggle over D-Bus");
 
 function flush() { timers.forEach(timer => timer.flush()); }
 function action(command) {

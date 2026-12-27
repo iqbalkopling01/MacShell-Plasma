@@ -5,8 +5,12 @@ import argparse, fcntl, json, os, sys
 from pathlib import Path
 from PyQt6.QtGui import QKeySequence
 
-DEFAULTS = {"primary": "Meta", "alternate": "Meta+Space"}
-ACTIONS = {name: ["kwin", "macshell-spotlight-" + name, "KWin", "MacShell Spotlight (" + name + ")"] for name in DEFAULTS}
+DEFAULTS = {"primary": "Meta", "alternate": "Meta+Space", "capture": "Meta+Shift+5"}
+ACTIONS = {
+    "primary": ["kwin", "macshell-spotlight-primary", "KWin", "MacShell Spotlight (primary)"],
+    "alternate": ["kwin", "macshell-spotlight-alternate", "KWin", "MacShell Spotlight (alternate)"],
+    "capture": ["kwin", "macshell-capture-hud", "KWin", "MacShell Capture & Recording HUD"],
+}
 LEGACY = ["plasmashell", "activate application launcher", "plasmashell", "Activate Application Launcher"]
 META = 16777250
 
@@ -70,13 +74,16 @@ class Manager:
     def status(self):
         prefs = self.preferences(); active = self.lease() is not None and self.api.registered()
         actual = {k: decode(self.api.get(a)) for k, a in ACTIONS.items()} if active else prefs
-        audit = {key: self.api.owner(encode(key)[0]) for key in ["Meta", "Meta+Space", "Meta+V", "Meta+L"]}
+        audit = {key: self.api.owner(encode(key)[0]) for key in ["Meta", "Meta+Space", "Meta+Shift+5", "Meta+V", "Meta+L"]}
         return {"ok": True, "active": active, "shortcuts": actual, "defaults": DEFAULTS, "audit": audit}
     def apply(self, prefs=None):
         if not self.api.registered(): raise RuntimeError("Start MacShell before configuring its shortcuts")
-        prefs = prefs or self.preferences(); keys = {k: encode(prefs[k]) for k in DEFAULTS}
+        effective = self.preferences()
+        if prefs is not None:
+            effective.update(prefs)
+        keys = {k: encode(effective[k]) for k in DEFAULTS}
         flat = [key for values in keys.values() for key in values]
-        if len(flat) != len(set(flat)): raise ValueError("Primary and alternate shortcuts must differ")
+        if len(flat) != len(set(flat)): raise ValueError("Configured shortcuts must differ")
         for key in flat:
             owner = self.api.owner(key)
             if owner and owner[:2] not in [a[:2] for a in ACTIONS.values()] and not (key == META and owner[:2] == LEGACY[:2]):
@@ -153,7 +160,7 @@ def main(argv=None):
             else:
                 prefs = dict(DEFAULTS) if a.mode == "reset" else manager.preferences()
                 if a.mode == "set":
-                    if a.name is None: p.error("set requires primary or alternate")
+                    if a.name is None: p.error("set requires primary, alternate, or capture")
                     prefs[a.name] = a.value
                 result = manager.apply(prefs)
     print(json.dumps(result, ensure_ascii=False)); return 0

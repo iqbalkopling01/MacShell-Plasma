@@ -105,6 +105,33 @@ Scope {
         function spotState(): string { root.validationInspectSpot(); return JSON.stringify(root.validationSpotState); }
         function spotTab(tab: string): void { root.validationSpotTab(tab); }
         function spotQuery(query: string): void { root.validationSpotQuery(query); }
+        function captureState(): string {
+            return JSON.stringify({
+                open: root.captureHudOpen,
+                optionsOpen: root.captureOptionsOpen,
+                mode: root.captureMode,
+                timerSec: root.captureTimerSec,
+                destination: root.captureDestination(),
+                showPointer: root.captureShowPointer,
+                recording: root.recording,
+                recText: root.recShortTime(),
+                countdown: root.captureCountdown,
+                lastArgs: root.lastCaptureArgs
+            });
+        }
+        function captureOpen(): void { root.openCaptureHud(); }
+        function captureClose(): void { root.closeCaptureHud(); }
+        function captureOption(key: string, val: string): void {
+            if (key === "mode") root.captureMode = val;
+            else if (key === "timer") root.captureTimerSec = Math.max(0, parseInt(val, 10) || 0);
+            else if (key === "destination") root.setCaptureDestination(val);
+            else if (key === "pointer") root.captureShowPointer = (val === "true" || val === "1");
+            else if (key === "optionsOpen") root.captureOptionsOpen = (val === "true" || val === "1");
+        }
+        function captureDispatch(mode: string): string {
+            return JSON.stringify(root.runCaptureMode(mode || root.captureMode));
+        }
+        function captureStop(): bool { return root.stopRecording(); }
         function layout(scale: real, font: string): void {
             root.validationScale = Math.max(0.75, Math.min(1.25, scale));
             root.validationFontFamily = ["", "Noto Sans", "DejaVu Sans"].indexOf(font) >= 0 ? font : "";
@@ -289,6 +316,21 @@ Scope {
     property bool screenshotSave: true        // save the PNG to screenshotDir
     property bool screenshotClipboard: true   // also copy it to the clipboard
     property bool screenshotNotify: true      // "Screenshot saved" notification
+    property bool captureHudOpen: false       // Tahoe floating Capture & Recording HUD (Meta+Shift+5)
+    property bool captureOptionsOpen: false   // Options popover anchored above Capture HUD pill
+    property string captureMode: "region"     // screen | window | region | record-screen | record-region
+    property int captureTimerSec: 0           // 0 | 3 | 10
+    property bool captureShowPointer: false   // pass --pointer to Spectacle
+    property int captureCountdown: 0          // active pre-recording countdown seconds
+    property string capturePendingRecordMode: ""
+    property var lastCaptureArgs: []          // last service argv dispatched by Capture HUD
+    readonly property var captureModes: [
+        { id: "screen",        label: I18n.tr("Capture Entire Screen"), shortLabel: I18n.tr("Screen"),     glyph: "monitor",   record: false },
+        { id: "window",        label: I18n.tr("Capture Window"),        shortLabel: I18n.tr("Window"),     glyph: "window",    record: false },
+        { id: "region",        label: I18n.tr("Capture Region"),        shortLabel: I18n.tr("Region"),     glyph: "crop",      record: false },
+        { id: "record-screen", label: I18n.tr("Record Screen"),         shortLabel: I18n.tr("Rec Screen"), glyph: "record",    record: true  },
+        { id: "record-region", label: I18n.tr("Record Region"),         shortLabel: I18n.tr("Rec Region"), glyph: "recregion", record: true  }
+    ]
     Timer { id: nativeClipboardDelay; interval: 230; onTriggered: PlasmaBackend.service(["clipboard"]) }
     property int spotRequest: 0
     property string spotWant: "home"          // which Spotlight panel the next request opens: home | clip | emoji | apps
@@ -328,7 +370,7 @@ Scope {
         "barStyle", "barGlass", "glassRendererMode", "glassVariant", "tahoeBarMig", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
         "showSeconds", "showBatteryPercent", "showTray", "showSearch",
         "spotlightEnabled", "reduceMotion", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "terminal", "launcher",
-        "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "clipRetention", "emojiRecent", "screenshotDir", "screenshotDesktop", "screenshotSave", "screenshotClipboard", "screenshotNotify", "nightTemp", "ccControls", "ccPos", "ccSizes", "ccMigRec", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
+        "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "clipRetention", "emojiRecent", "screenshotDir", "screenshotDesktop", "screenshotSave", "screenshotClipboard", "screenshotNotify", "captureTimerSec", "captureShowPointer", "nightTemp", "ccControls", "ccPos", "ccSizes", "ccMigRec", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
         "lockClockStyle", "switcherStyle", "lockClockFont", "lockClockWeight", "lockClockMaterial", "lockClockIntensity", "lockClockTint", "lockClockDate", "autoContrast", "wallpaperAppearance", "wpPairLight", "wpPairDark",
         "nightOn", "keepAwake",
         "kbRepeatRate", "kbRepeatDelay", "mouseSens", "mouseNatural", "tpNatural", "tpTap", "tpDwt", "tpScroll"]
@@ -880,6 +922,22 @@ Scope {
             } else if (k === "stoprec") {
                 circ(9, 9, 7); ctx.stroke();
                 rrect(5.9, 5.9, 6.2, 6.2, 1.6); ctx.fill();
+            } else if (k === "window") {
+                rrect(2.2, 3.0, 13.6, 12.0, 2.2); ctx.stroke();
+                line(2.5, 6.4, 15.5, 6.4);
+                circ(4.5, 4.7, 0.8); ctx.fill();
+                circ(6.8, 4.7, 0.8); ctx.fill();
+            } else if (k === "crop") {
+                ctx.setLineDash([2.4, 2.0]);
+                rrect(2.5, 3.0, 13.0, 12.0, 1.6); ctx.stroke();
+                ctx.setLineDash([]);
+                line(1.8, 5.2, 4.4, 5.2); line(4.4, 1.8, 4.4, 4.4);
+                line(13.6, 12.8, 16.2, 12.8); line(13.6, 13.6, 13.6, 16.2);
+            } else if (k === "recregion") {
+                ctx.setLineDash([2.4, 2.0]);
+                rrect(2.2, 3.0, 13.6, 12.0, 2.0); ctx.stroke();
+                ctx.setLineDash([]);
+                circ(9, 9, 3.1); ctx.fill();
             } else if (k === "mic") {
                 rrect(6.5, 1.8, 5, 8.6, 2.5); ctx.stroke();
                 ctx.beginPath(); ctx.arc(9, 8.4, 5, 0.12, PI - 0.12, false); ctx.stroke();
@@ -3101,8 +3159,162 @@ Scope {
     }
     // Spectacle owns recording selection, recording controls and output files.
     readonly property bool recRun: recording
-    function toggleRecording() { if (!spectacleTray) PlasmaBackend.service(["recording", "screen"]); }
+    function captureDestination() {
+        if (!screenshotSave && screenshotClipboard) return "clipboard";
+        if (screenshotDesktop) return "desktop";
+        return "folder";
+    }
+    function setCaptureDestination(dest) {
+        if (dest === "clipboard") {
+            screenshotDesktop = false;
+            screenshotSave = false;
+            screenshotClipboard = true;
+        } else if (dest === "desktop") {
+            screenshotDesktop = true;
+            screenshotSave = true;
+        } else {
+            screenshotDesktop = false;
+            screenshotSave = true;
+        }
+        if (typeof settingsReady !== "undefined" && settingsReady && typeof saveTimer !== "undefined") saveTimer.restart();
+    }
+    function buildCaptureServiceArgs(mode, opts) {
+        var o = opts || {};
+        var dest = String(o.destination || captureDestination());
+        var timer = Math.max(0, Math.min(60, Number(o.timerSec !== undefined ? o.timerSec : captureTimerSec) || 0));
+        var ptr = o.showPointer !== undefined ? !!o.showPointer : !!captureShowPointer;
+        var dir = String(o.dir !== undefined ? o.dir : screenshotDir || "");
+        var clip = o.clipboard !== undefined ? !!o.clipboard : !!screenshotClipboard;
+        var notif = o.notify !== undefined ? !!o.notify : !!screenshotNotify;
+        if (mode === "screen" || mode === "window" || mode === "region") {
+            var args = ["screenshot", mode];
+            if (dest === "clipboard") {
+                args.push("--no-save", "--clipboard");
+            } else {
+                if (dest === "desktop") args.push("--desktop");
+                else if (dir !== "") args.push("--directory", dir);
+                if (clip) args.push("--clipboard");
+            }
+            if (!notif) args.push("--no-notify");
+            if (timer > 0) args.push("--timer", String(timer));
+            if (ptr) args.push("--pointer");
+            return args;
+        }
+        if (mode === "record-screen" || mode === "record-region") {
+            var rargs = ["recording", mode === "record-region" ? "region" : "screen"];
+            if (ptr) rargs.push("--pointer");
+            return rargs;
+        }
+        return [];
+    }
+    function openCaptureHud() {
+        if (typeof ccRequest === "function") ccRequest("close");
+        captureHudOpen = true;
+        captureOptionsOpen = false;
+    }
+    function closeCaptureHud() {
+        captureHudOpen = false;
+        captureOptionsOpen = false;
+    }
+    function toggleCaptureHud() {
+        if (captureHudOpen) closeCaptureHud();
+        else openCaptureHud();
+    }
+    function cancelCaptureCountdown() {
+        captureCountdown = 0;
+        capturePendingRecordMode = "";
+        if (typeof captureCountdownTimer !== "undefined") captureCountdownTimer.stop();
+    }
+    function runCaptureMode(mode) {
+        var m = String(mode || captureMode || "region");
+        if (["screen", "window", "region", "record-screen", "record-region"].indexOf(m) < 0) return [];
+        cancelCaptureCountdown();
+        captureMode = m;
+        captureHudOpen = false;
+        captureOptionsOpen = false;
+        var isRec = (m === "record-screen" || m === "record-region");
+        if (typeof PlasmaBackend !== "undefined" && PlasmaBackend && PlasmaBackend.screenLocked) return [];
+        if (isRec && recording) return [];
+        var args = buildCaptureServiceArgs(m, {
+            destination: captureDestination(),
+            timerSec: captureTimerSec,
+            showPointer: captureShowPointer,
+            dir: screenshotDir,
+            clipboard: screenshotClipboard,
+            notify: screenshotNotify
+        });
+        lastCaptureArgs = args;
+        if (isRec && captureTimerSec > 0) {
+            capturePendingRecordMode = m;
+            captureCountdown = captureTimerSec;
+            if (typeof captureCountdownTimer !== "undefined") captureCountdownTimer.restart();
+            return args;
+        }
+        if (args.length > 0) PlasmaBackend.service(args);
+        return args;
+    }
+    function toggleRecording() {
+        if (recording) return;
+        captureHudOpen = !captureHudOpen;
+        if (!captureHudOpen) captureOptionsOpen = false;
+    }
+    function stopRecording() {
+        if (spectacleTray && typeof spectacleTray.activate === "function") {
+            spectacleTray.activate();
+            return true;
+        }
+        if (recording) {
+            PlasmaBackend.service(["recording", "stop"]);
+            return true;
+        }
+        return false;
+    }
     function recTime() { return spectacleTray ? spectacleTray.tooltipDescription.split("\n")[0] : ""; }
+    function recShortTime() {
+        var raw = recTime();
+        var match = raw.match(/(\d+:\d+(?::\d+)?)/);
+        if (match) return match[1];
+        return raw !== "" ? raw : I18n.tr("REC");
+    }
+    Timer {
+        id: captureCountdownTimer
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            if (PlasmaBackend.screenLocked || root.recording) {
+                root.cancelCaptureCountdown();
+                return;
+            }
+            if (root.captureCountdown > 1) {
+                root.captureCountdown--;
+            } else {
+                var pending = root.capturePendingRecordMode;
+                root.captureCountdown = 0;
+                root.capturePendingRecordMode = "";
+                stop();
+                if (pending !== "" && !PlasmaBackend.screenLocked && !root.recording) {
+                    var rargs = root.buildCaptureServiceArgs(pending, { showPointer: root.captureShowPointer });
+                    root.lastCaptureArgs = rargs;
+                    if (rargs.length > 0) PlasmaBackend.service(rargs);
+                }
+            }
+        }
+    }
+    Connections {
+        target: PlasmaBackend
+        function onScreenLockedChanged() {
+            if (PlasmaBackend.screenLocked) {
+                root.closeCaptureHud();
+                root.cancelCaptureCountdown();
+            }
+        }
+    }
+    IpcHandler {
+        target: "capture"
+        function toggle(): void { root.toggleCaptureHud(); }
+        function open(): void { root.openCaptureHud(); }
+        function close(): void { root.closeCaptureHud(); }
+    }
     function pickColor() { PlasmaBackend.service(["colorpick"]); }
     // recent files / folders for the Files button (assets/recent-files.sh)
     Process {
@@ -5991,7 +6203,7 @@ Scope {
                         }
                     }
 
-                    // ── right: tray, status items, control center, clock ──
+                    // ── right: active recording pill, tray, status items, control center, clock ──
                     Row {
                         id: rightRow
                         anchors.right: parent.right
@@ -6001,6 +6213,52 @@ Scope {
                         transformOrigin: Item.Right
                         scale: root.barWidgetScale
                         spacing: 0
+
+                        // Active screen recording Stop + elapsed-time pill (P1.3)
+                        Item {
+                            id: recordingPill
+                            readonly property bool shown: root.recording || root.captureCountdown > 0
+                            visible: shown
+                            width: shown ? recPillBg.width + 6 : 0
+                            height: 28
+                            Rectangle {
+                                id: recPillBg
+                                anchors.centerIn: parent
+                                width: recPillRow.implicitWidth + 14
+                                height: 20
+                                radius: 10
+                                color: recPillMa.pressed ? "#D72C22" : (recPillMa.containsMouse ? "#FF574D" : "#FF3B30")
+                                Row {
+                                    id: recPillRow
+                                    anchors.centerIn: parent
+                                    spacing: 5
+                                    Glyph {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 12; height: 12
+                                        kind: root.captureCountdown > 0 ? "record" : "stoprec"
+                                        color: "#FFFFFF"
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: root.captureCountdown > 0 ? (root.captureCountdown + "s") : root.recShortTime()
+                                        color: "#FFFFFF"
+                                        font.family: root.fontForWeight(Font.DemiBold, bpal.fam)
+                                        font.pixelSize: 11
+                                        font.weight: Font.DemiBold
+                                    }
+                                }
+                                MouseArea {
+                                    id: recPillMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.captureCountdown > 0) root.cancelCaptureCountdown();
+                                        else root.stopRecording();
+                                    }
+                                }
+                            }
+                        }
 
                         // tray
                         Repeater {
@@ -6090,7 +6348,10 @@ Scope {
                                         else if (k === "keepawake") root.keepAwake = !root.keepAwake;
                                         else if (k === "airplane") root.toggleAirplane();
                                         else if (k === "gaming") root.gamingMode = !root.gaming;
-                                        else if (k === "record") root.toggleRecording();
+                                        else if (k === "record") {
+                                            if (root.recording) root.stopRecording();
+                                            else root.toggleCaptureHud();
+                                        }
                                         else ui.openPop("cc", 0);
                                     }
                                 }
@@ -8641,12 +8902,15 @@ Scope {
                         id: cRecord
                         CCButton {
                             t: ccPal; gx: ccg
-                            on: root.recording
-                            kind: "record"; onTint: "#FF453A"
-                            enabled: !root.recording
-                            title: root.recording ? "Spectacle" : I18n.tr("Record")
-                            subtitle: root.recording ? root.recTime() : "Spectacle"
-                            onClicked: root.toggleRecording()
+                            on: root.recording || root.captureHudOpen
+                            kind: root.recording ? "stoprec" : "record"; onTint: "#FF453A"
+                            enabled: true
+                            title: root.recording ? I18n.tr("Stop Recording") : I18n.tr("Capture & Record")
+                            subtitle: root.recording ? root.recShortTime() : "Meta+Shift+5"
+                            onClicked: {
+                                if (root.recording) root.stopRecording();
+                                else { ui.pop = ""; root.openCaptureHud(); }
+                            }
                         }
                     }
                     Component {
@@ -10650,6 +10914,355 @@ Scope {
                                 width: osdPowerSegments.pillW; height: 5; radius: 2
                                 color: activeSeg ? levelOsd.osdColors.active : levelOsd.osdColors.track
                                 Behavior on color { ColorAnimation { duration: PlasmaVisuals.motion(120) } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ═════════ Tahoe Floating Capture & Recording HUD (Meta+Shift+5, P1.3) ═════════
+        NativePanelWindow {
+            id: captureWin
+            screen: perScreen.modelData
+            readonly property bool shown: ui.toastScreen && PlasmaBackend.connected && PlasmaBackend.screenLocked === false
+                                          && (root.captureHudOpen || capturePill.opacity > 0.01)
+            visible: shown
+            onShownChanged: root.popCount += (shown ? 1 : -1)
+            anchors { left: true; right: true; bottom: true }
+            implicitHeight: 380
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            mask: Region {
+                item: captureWin.shown ? capturePill : captureNoInput
+                Region { item: (captureWin.shown && root.captureOptionsOpen) ? captureOptsCard : captureNoInput }
+            }
+
+            WlrLayershell.namespace: "macshell-plasma-capture"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: (ui.toastScreen && root.captureHudOpen) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+            Item { id: captureNoInput; width: 0; height: 0 }
+
+            Item {
+                id: captureRoot
+                anchors.fill: parent
+                focus: root.captureHudOpen
+                Keys.onEscapePressed: {
+                    if (root.captureOptionsOpen) root.captureOptionsOpen = false;
+                    else root.closeCaptureHud();
+                }
+                Keys.onReturnPressed: root.runCaptureMode(root.captureMode)
+                Keys.onEnterPressed: root.runCaptureMode(root.captureMode)
+
+                readonly property bool isRecordMode: root.captureMode === "record-screen" || root.captureMode === "record-region"
+
+                // Compact Options popover anchored directly above the bottom-center capture pill
+                Item {
+                    id: captureOptsCard
+                    readonly property bool open: root.captureHudOpen && root.captureOptionsOpen
+                    width: 286
+                    height: captureOptsCol.implicitHeight + 24
+                    x: Math.max(12, Math.min(captureRoot.width - width - 12, Math.round(capturePill.x + capturePill.width - width)))
+                    y: capturePill.y - height - 10
+                    visible: opacity > 0.01
+                    opacity: open ? 1 : 0
+                    scale: open ? 1 : 0.96
+                    transformOrigin: Item.BottomRight
+                    Behavior on opacity { NumberAnimation { duration: PlasmaVisuals.motion(140) } }
+                    Behavior on scale { NumberAnimation { duration: PlasmaVisuals.motion(180); easing.type: Easing.OutCubic } }
+
+                    NativeGlassMaterial {
+                        anchors.fill: parent
+                        windowHost: captureWin
+                        cornerR: 16
+                        dark: root.panelDarkMode
+                        tint: root.glassOpacity
+                        role: "panel"
+                        shadowAmount: 0.45
+                    }
+                    MenuBorder {
+                        z: 2
+                        anchors.fill: parent
+                        cornerR: 16
+                        dark: root.panelDarkMode
+                        tint: root.menuBorderColor
+                        outline: false
+                    }
+
+                    Column {
+                        id: captureOptsCol
+                        x: 12; y: 12
+                        width: parent.width - 24
+                        spacing: 8
+
+                        // Save To
+                        Text {
+                            text: I18n.tr("Save to")
+                            color: panelPal.fg2
+                            font.family: root.fontForWeight(Font.DemiBold, panelPal.fam)
+                            font.pixelSize: 11; font.weight: Font.DemiBold
+                        }
+                        Row {
+                            width: parent.width; spacing: 4
+                            Repeater {
+                                model: [
+                                    { id: "folder",    label: I18n.tr("Folder") },
+                                    { id: "desktop",   label: I18n.tr("Desktop") },
+                                    { id: "clipboard", label: I18n.tr("Clipboard") }
+                                ]
+                                delegate: Rectangle {
+                                    id: destSeg
+                                    required property var modelData
+                                    readonly property bool active: root.captureDestination() === modelData.id
+                                    width: Math.floor((captureOptsCol.width - 8) / 3)
+                                    height: 26; radius: 8
+                                    color: active ? root.accent : (destMa.containsMouse ? panelPal.hover : (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.05)))
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: destSeg.modelData.label
+                                        color: destSeg.active ? "#FFFFFF" : panelPal.fg
+                                        font.family: root.fontForWeight(Font.Medium, panelPal.fam)
+                                        font.pixelSize: 11; font.weight: Font.Medium
+                                    }
+                                    MouseArea {
+                                        id: destMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.setCaptureDestination(destSeg.modelData.id)
+                                    }
+                                }
+                            }
+                        }
+
+                        // Timer
+                        Text {
+                            text: I18n.tr("Timer")
+                            color: panelPal.fg2
+                            font.family: root.fontForWeight(Font.DemiBold, panelPal.fam)
+                            font.pixelSize: 11; font.weight: Font.DemiBold
+                        }
+                        Row {
+                            width: parent.width; spacing: 4
+                            Repeater {
+                                model: [
+                                    { sec: 0,  label: I18n.tr("None") },
+                                    { sec: 3,  label: "3s" },
+                                    { sec: 10, label: "10s" }
+                                ]
+                                delegate: Rectangle {
+                                    id: timerSeg
+                                    required property var modelData
+                                    readonly property bool active: root.captureTimerSec === modelData.sec
+                                    width: Math.floor((captureOptsCol.width - 8) / 3)
+                                    height: 26; radius: 8
+                                    color: active ? root.accent : (timerMa.containsMouse ? panelPal.hover : (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.05)))
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: timerSeg.modelData.label
+                                        color: timerSeg.active ? "#FFFFFF" : panelPal.fg
+                                        font.family: root.fontForWeight(Font.Medium, panelPal.fam)
+                                        font.pixelSize: 11; font.weight: Font.Medium
+                                    }
+                                    MouseArea {
+                                        id: timerMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            root.captureTimerSec = timerSeg.modelData.sec;
+                                            if (root.settingsReady) saveTimer.restart();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle { width: parent.width; height: 1; color: panelPal.sep }
+
+                        // Show Mouse Pointer
+                        Item {
+                            width: parent.width; height: 26
+                            Text {
+                                anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                                text: I18n.tr("Show Mouse Pointer")
+                                color: panelPal.fg
+                                font.family: root.fontForWeight(Font.Normal, panelPal.fam)
+                                font.pixelSize: 12
+                            }
+                            Rectangle {
+                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                width: 34; height: 19; radius: 9.5
+                                color: root.captureShowPointer ? root.accent : (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(0, 0, 0, 0.16))
+                                Rectangle {
+                                    x: root.captureShowPointer ? parent.width - width - 2 : 2
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 15; height: 15; radius: 7.5
+                                    color: "#FFFFFF"
+                                    Behavior on x { NumberAnimation { duration: PlasmaVisuals.motion(130); easing.type: Easing.OutCubic } }
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.captureShowPointer = !root.captureShowPointer;
+                                    if (root.settingsReady) saveTimer.restart();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bottom-center Tahoe Capture Glass Pill
+                Item {
+                    id: capturePill
+                    width: capturePillRow.implicitWidth + 24
+                    height: 56
+                    x: Math.round((captureRoot.width - width) / 2)
+                    y: captureRoot.height - height - 88
+                    visible: opacity > 0.01
+                    opacity: root.captureHudOpen ? 1 : 0
+                    scale: root.captureHudOpen ? 1 : 0.94
+                    transformOrigin: Item.Bottom
+                    Behavior on opacity { NumberAnimation { duration: PlasmaVisuals.motion(160) } }
+                    Behavior on scale { NumberAnimation { duration: PlasmaVisuals.motion(200); easing.type: Easing.OutCubic } }
+
+                    NativeGlassMaterial {
+                        anchors.fill: parent
+                        windowHost: captureWin
+                        cornerR: capturePill.height / 2
+                        dark: root.panelDarkMode
+                        tint: root.glassOpacity
+                        role: "panel"
+                        shadowAmount: 0.48
+                    }
+                    MenuBorder {
+                        z: 2
+                        anchors.fill: parent
+                        cornerR: capturePill.height / 2
+                        dark: root.panelDarkMode
+                        tint: root.menuBorderColor
+                        outline: false
+                    }
+
+                    Row {
+                        id: capturePillRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        // Close button
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 28; height: 28; radius: 14
+                            color: capCloseMa.containsMouse ? panelPal.hover : (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.07))
+                            Glyph {
+                                anchors.centerIn: parent; width: 12; height: 12
+                                kind: "close"; color: panelPal.fg
+                            }
+                            MouseArea {
+                                id: capCloseMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.closeCaptureHud()
+                            }
+                        }
+
+                        // 5 capture/record modes
+                        Repeater {
+                            model: root.captureModes
+                            delegate: Row {
+                                id: capModeWrap
+                                required property var modelData
+                                required property int index
+                                spacing: 6
+                                anchors.verticalCenter: parent.verticalCenter
+
+                                Rectangle {
+                                    visible: capModeWrap.index === 3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 1; height: 24
+                                    color: panelPal.sep
+                                }
+
+                                Rectangle {
+                                    id: capModeBtn
+                                    readonly property bool selected: root.captureMode === capModeWrap.modelData.id
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: capModeCol.implicitWidth + 16
+                                    height: 40; radius: 14
+                                    color: selected
+                                           ? (capModeWrap.modelData.record ? Qt.rgba(1, 0.27, 0.23, 0.22) : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.22))
+                                           : (capModeMa.containsMouse ? panelPal.hover : "transparent")
+                                    border.width: selected ? 1 : 0
+                                    border.color: capModeWrap.modelData.record ? "#FF453A" : root.accent
+
+                                    Column {
+                                        id: capModeCol
+                                        anchors.centerIn: parent
+                                        spacing: 2
+                                        Glyph {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            width: 16; height: 16
+                                            kind: capModeWrap.modelData.glyph
+                                            color: capModeBtn.selected
+                                                   ? (capModeWrap.modelData.record ? "#FF453A" : root.accent)
+                                                   : panelPal.fg
+                                        }
+                                        Text {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            text: capModeWrap.modelData.shortLabel
+                                            color: capModeBtn.selected ? panelPal.fg : panelPal.fg2
+                                            font.family: root.fontForWeight(Font.Medium, panelPal.fam)
+                                            font.pixelSize: 10; font.weight: Font.Medium
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: capModeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.captureMode = capModeWrap.modelData.id
+                                        onDoubleClicked: root.runCaptureMode(capModeWrap.modelData.id)
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 1; height: 24; color: panelPal.sep
+                        }
+
+                        // Options toggle button
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: capOptLabel.implicitWidth + 18
+                            height: 32; radius: 12
+                            color: root.captureOptionsOpen ? panelPal.hover : (capOptMa.containsMouse ? panelPal.hover : "transparent")
+                            Text {
+                                id: capOptLabel
+                                anchors.centerIn: parent
+                                text: I18n.tr("Options") + (root.captureTimerSec > 0 ? (" · " + root.captureTimerSec + "s") : "")
+                                color: panelPal.fg
+                                font.family: root.fontForWeight(Font.Medium, panelPal.fam)
+                                font.pixelSize: 12; font.weight: Font.Medium
+                            }
+                            MouseArea {
+                                id: capOptMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.captureOptionsOpen = !root.captureOptionsOpen
+                            }
+                        }
+
+                        // Primary Capture / Record button
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: capGoText.implicitWidth + 24
+                            height: 34; radius: 17
+                            color: captureRoot.isRecordMode
+                                   ? (capGoMa.pressed ? "#D72C22" : "#FF3B30")
+                                   : (capGoMa.pressed ? Qt.darker(root.accent, 1.15) : root.accent)
+                            Text {
+                                id: capGoText
+                                anchors.centerIn: parent
+                                text: captureRoot.isRecordMode ? I18n.tr("Record") : I18n.tr("Capture")
+                                color: "#FFFFFF"
+                                font.family: root.fontForWeight(Font.DemiBold, panelPal.fam)
+                                font.pixelSize: 12; font.weight: Font.DemiBold
+                            }
+                            MouseArea {
+                                id: capGoMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.runCaptureMode(root.captureMode)
                             }
                         }
                     }

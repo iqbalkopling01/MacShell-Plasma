@@ -615,6 +615,8 @@ def screenshot(args) -> dict:
     directory = screenshot_directory(args)
     mode = {"screen": "--fullscreen", "current": "--current",
             "window": "--activewindow", "region": "--region"}[args.mode]
+    timer_sec = max(0, min(60, int(getattr(args, "timer", 0) or 0)))
+    delay_ms = max(SCREENSHOT_DELAY_MS, timer_sec * 1000)
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     temp_parent = runtime if runtime and Path(runtime).is_dir() else None
     warnings = []
@@ -623,9 +625,12 @@ def screenshot(args) -> dict:
         # New instance is essential: a forwarded request can exit before capture.
         # Spectacle defines --delay in milliseconds. Let shell menus fade before
         # capturing, including the frozen background used by region selection.
-        result = run([spectacle, "--new-instance", "--background", "--nonotify",
-                      mode, "--delay", str(SCREENSHOT_DELAY_MS), "--output", str(picture)],
-                     timeout=None, check=False)
+        argv = [spectacle, "--new-instance", "--background", "--nonotify",
+                mode, "--delay", str(delay_ms)]
+        if getattr(args, "pointer", False):
+            argv.append("--pointer")
+        argv.extend(["--output", str(picture)])
+        result = run(argv, timeout=None, check=False)
         if result.returncode:
             raise ServiceError(result.stderr.strip() or "Spectacle could not capture the screen")
         if not picture.exists():
@@ -660,10 +665,51 @@ def detached(argv: list[str]) -> None:
         raise ServiceError(str(error)) from error
 
 
+def stop_spectacle_recording() -> bool:
+    """Finish an active Spectacle Wayland recording via its StatusNotifierItem without auto-activation."""
+    try:
+        import dbus  # type: ignore[import-not-found]
+        bus = dbus.SessionBus()
+        if not bus.name_has_owner("org.kde.StatusNotifierWatcher"):
+            return False
+        watcher = bus.get_object("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher")
+        props = dbus.Interface(watcher, "org.freedesktop.DBus.Properties")
+        items = props.Get("org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems")
+        for entry in list(items):
+            raw = str(entry)
+            if "/" in raw:
+                service, obj_path = raw.split("/", 1)
+                obj_path = "/" + obj_path
+            else:
+                service, obj_path = raw, "/StatusNotifierItem"
+            if not service or not bus.name_has_owner(service):
+                continue
+            try:
+                item_obj = bus.get_object(service, obj_path)
+                item_props = dbus.Interface(item_obj, "org.freedesktop.DBus.Properties")
+                item_id = str(item_props.Get("org.kde.StatusNotifierItem", "Id")).lower()
+                if item_id in {"spectacle", "org.kde.spectacle"}:
+                    sni = dbus.Interface(item_obj, "org.kde.StatusNotifierItem")
+                    sni.Activate(0, 0)
+                    return True
+            except Exception:
+                continue
+    except Exception:
+        return False
+    return False
+
+
 def recording(args) -> dict:
     # Spectacle owns recording state, stopping and the saved file. We do not
     # pretend a detached launcher PID is an active recorder, or kill recorders.
-    detached([executable("spectacle"), "--gui", "--record", args.mode])
+    if args.mode == "stop":
+        if not stop_spectacle_recording():
+            raise ServiceError("Spectacle is not recording")
+        return {"ok": True, "action": "recording", "mode": "stop", "stopped": True}
+    argv = [executable("spectacle"), "--gui", "--record", args.mode]
+    if getattr(args, "pointer", False):
+        argv.append("--pointer")
+    detached(argv)
     return {"ok": True, "action": "recording", "opened": "spectacle", "mode": args.mode}
 
 
@@ -1499,9 +1545,12 @@ def parser() -> argparse.ArgumentParser:
     shot.add_argument("--no-save", action="store_true")
     shot.add_argument("--clipboard", action="store_true")
     shot.add_argument("--no-notify", action="store_true")
+    shot.add_argument("--timer", type=int, default=0)
+    shot.add_argument("--pointer", action="store_true")
     shot.set_defaults(handler=screenshot)
-    rec = sub.add_parser("recording", help="Open Spectacle recording controls")
-    rec.add_argument("mode", choices=("region", "screen", "window"), default="screen", nargs="?")
+    rec = sub.add_parser("recording", help="Open Spectacle recording controls or finish an active recording")
+    rec.add_argument("mode", choices=("region", "screen", "window", "stop"), default="screen", nargs="?")
+    rec.add_argument("--pointer", action="store_true")
     rec.set_defaults(handler=recording)
     airplane_parser = sub.add_parser("airplane", help="Read/set native rfkill blocking")
     airplane_parser.add_argument("mode", choices=("state", "on", "off"))

@@ -92,4 +92,16 @@ class ShortcutTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 plasma_shortcuts.main(['activate'])
 
+    def test_capture_shortcut_registered_and_restored_with_meta_shift_5(self):
+        self.assertEqual(DEFAULTS.get('capture'), 'Meta+Shift+5')
+        self.assertIn('capture', ACTIONS)
+        self.assertEqual(ACTIONS['capture'][1], 'macshell-capture-hud')
+        self.m.apply()
+        self.assertEqual(self.api.get(ACTIONS['capture']), encode('Meta+Shift+5'))
+        self.assertEqual(self.m.status()['shortcuts']['capture'], 'Meta+Shift+5')
+        with self.assertRaises(ValueError):
+            self.m.apply({'primary': 'Meta', 'alternate': 'Meta+Space', 'capture': 'Meta+L'})
+        self.m.restore()
+        self.assertEqual(self.api.get(ACTIONS['capture']), [])
+
 if __name__ == '__main__': unittest.main()

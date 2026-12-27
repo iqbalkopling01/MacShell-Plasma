@@ -368,6 +368,10 @@
     registerShortcut("macshell-glass-fallback", "MacShell Instant Native Blur Fallback", "Ctrl+Alt+Shift+G", function () {
         callDBus(service, path, iface, "GlassFallback");
     });
+    // Tahoe floating Capture & Recording HUD (binding assigned transactionally via plasma_shortcuts.py).
+    registerShortcut("macshell-capture-hud", "MacShell Capture & Recording HUD", "", function () {
+        callDBus(service, path, iface, "CaptureHudToggle");
+    });
     snapshotTimer.timeout.connect(publish);
     connect(workspace, "windowAdded", function (window) { delete deadIds[id(window)]; watchWindow(window); scheduleSnapshot(); });
     connect(workspace, "windowRemoved", function (window) { deadIds[id(window)] = true; delete watchedWindows[id(window)]; delete activationOrder[id(window)]; scheduleSnapshot(); });

@@ -215,12 +215,13 @@ class ServicesTest(unittest.TestCase):
         self.assertEqual(command.call_args_list[0].args[0][-4:],
                          ["org.kde.KWin", "/ColorPicker", "org.kde.kwin.ColorPicker", "pick"])
 
-    def capture_runner(self, copied=True):
+    def capture_runner(self, copied=True, expected_delay="250"):
         def perform(argv, **kwargs):
             if argv[0] == "spectacle":
                 self.assertIn("--new-instance", argv)
                 self.assertIn("--background", argv)
-                self.assertEqual(argv[argv.index("--delay") + 1], "250")
+                if expected_delay is not None:
+                    self.assertEqual(argv[argv.index("--delay") + 1], expected_delay)
                 Path(argv[argv.index("--output") + 1]).write_bytes(svc.PNG_SIGNATURE + b"test-png")
             if argv[0] == "wl-copy" and not copied:
                 raise svc.ServiceError("clipboard unavailable")
@@ -312,6 +313,40 @@ class ServicesTest(unittest.TestCase):
         launch.assert_called_once_with(["spectacle", "--gui", "--record", "screen"])
         self.assertEqual(result["opened"], "spectacle")
         self.assertNotIn("recording", result)
+
+    def test_screenshot_timer_and_pointer_flags_passed_to_spectacle(self):
+        cases = [
+            (("screenshot", "screen", "--timer", "3", "--pointer"), "--fullscreen", "3000", True),
+            (("screenshot", "window", "--timer", "10"), "--activewindow", "10000", False),
+            (("screenshot", "region", "--pointer"), "--region", "250", True),
+        ]
+        for cli, mode_flag, expected_delay, want_pointer in cases:
+            with self.subTest(cli=cli), tempfile.TemporaryDirectory() as directory, \
+                    patch.object(svc, "executable", side_effect=lambda value: value), \
+                    patch.object(svc, "run", side_effect=self.capture_runner(expected_delay=expected_delay)) as command, \
+                    patch.object(svc, "notify"):
+                svc.screenshot(self.args(*cli, "--directory", directory))
+                argv = command.call_args_list[0].args[0]
+                self.assertIn("--background", argv)
+                self.assertNotIn("--gui", argv)
+                self.assertIn(mode_flag, argv)
+                self.assertEqual(argv[argv.index("--delay") + 1], expected_delay)
+                self.assertEqual("--pointer" in argv, want_pointer)
+
+    def test_recording_pointer_and_stop_without_auto_activation(self):
+        with patch.object(svc, "executable", return_value="spectacle"), patch.object(svc, "detached") as launch:
+            result = svc.recording(self.args("recording", "region", "--pointer"))
+        launch.assert_called_once_with(["spectacle", "--gui", "--record", "region", "--pointer"])
+        self.assertEqual(result["mode"], "region")
+
+        # Stopping when Spectacle has no bus owner / no SNI must fail cleanly without auto-activation.
+        with patch.object(svc, "stop_spectacle_recording", return_value=False):
+            with self.assertRaisesRegex(svc.ServiceError, "not recording"):
+                svc.recording(self.args("recording", "stop"))
+
+        with patch.object(svc, "stop_spectacle_recording", return_value=True):
+            stopped = svc.recording(self.args("recording", "stop"))
+        self.assertEqual(stopped, {"ok": True, "action": "recording", "mode": "stop", "stopped": True})
 
     def test_csd_sync_invokes_csd_sync_session_with_auto_enable_flag(self):
         import sys

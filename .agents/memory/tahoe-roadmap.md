@@ -33,7 +33,13 @@ status snapshot only — update it when a status actually changes.
   temp-HOME `smoke.py`, `public_export.py`, and live `MacShell/shell.qml` nested
   KWin 6.8.3 verified with `0` QML runtime errors and 60 FPS RenderLoop
   `P95 = 16.667 ms`, `0` frames > 20 ms; main-desktop acceptance NOT TESTED).
-- P1.3–P1.5 (capture HUD, KDE Connect/Live Activities, dynamic wallpaper): TODO.
+- P1.3 Tahoe Floating Capture & Recording HUD (`Meta+Shift+5`, bottom-center
+  glass pill + Options popover, 5 modes, non-GUI Spectacle flags, red Stop +
+  elapsed pill in MacBar, KDE-guarded CAS shortcut): IMPLEMENTED (unit/mocked
+  Spectacle + JS contracts + Qt 6.12 compile + live nested KWin 6.8.3 verified,
+  `0` QML errors, `513` RenderLoop samples `P95 = 16 ms`, `0` > 20 ms;
+  main-desktop acceptance NOT TESTED).
+- P1.4–P1.5 (KDE Connect/Live Activities, dynamic wallpaper): TODO.
 - P2.1–P2.4 (tiling popover, SDDM Qt6 port, widgets, portal helper): TODO.
-- Design score: 75.75/100 after Sprint 3 P1.2 nested verification (baseline
+- Design score: 76.50/100 after P1.3 nested verification (baseline
   66/100, `docs/TAHOE_DESIGN_SCORECARD.md`), target ≥80.

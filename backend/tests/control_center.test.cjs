@@ -19,12 +19,101 @@ c.ui.toastScreen = false; c.root.ccEnabled = false;
 c.onCcRequest('close'); assert.equal(c.ui.pop, '', 'close works after focus or enabled state changes');
 c.ui.pop = 'wifi'; c.onCcRequest('close'); assert.equal(c.ui.pop, 'wifi', 'close does not dismiss unrelated popups');
 const calls = [];
-const rec = vm.createContext({spectacleTray: null, PlasmaBackend: {service: args => calls.push(args)}});
-vm.runInContext(method('toggleRecording') + '\n' + method('recTime'), rec);
-rec.toggleRecording(); assert.equal(calls.length, 1);
-rec.spectacleTray = {tooltipDescription: 'Time recorded: 0:12\nClick to finish recording'};
-rec.toggleRecording(); assert.equal(calls.length, 1, 'native recording/rendering session must not be relaunched or aborted');
+let activated = 0;
+const rec = vm.createContext({
+    spectacleTray: null,
+    recording: false,
+    captureHudOpen: false,
+    captureOptionsOpen: false,
+    captureCountdown: 0,
+    capturePendingRecordMode: '',
+    captureTimerSec: 0,
+    captureShowPointer: false,
+    screenshotDesktop: true,
+    screenshotDir: '/tmp/shots',
+    screenshotSave: true,
+    screenshotClipboard: true,
+    screenshotNotify: true,
+    I18n: { tr: s => s },
+    PlasmaBackend: { service: args => calls.push(args) }
+});
+vm.runInContext(
+    method('toggleRecording') + '\n' +
+    method('stopRecording') + '\n' +
+    method('recTime') + '\n' +
+    method('recShortTime') + '\n' +
+    method('captureDestination') + '\n' +
+    method('setCaptureDestination') + '\n' +
+    method('buildCaptureServiceArgs'),
+    rec
+);
+// P1.3: toggleRecording opens the Tahoe Capture HUD instead of spawning spectacle --gui immediately.
+rec.toggleRecording();
+assert.equal(calls.length, 0, 'toggleRecording must open Capture HUD instead of immediate spectacle --gui spawn');
+assert.equal(rec.captureHudOpen, true, 'toggleRecording must open captureHudOpen when idle');
+rec.spectacleTray = {
+    tooltipDescription: 'Time recorded: 0:12\nClick to finish recording',
+    activate: () => { activated++; }
+};
+rec.recording = true;
 assert.equal(rec.recTime(), 'Time recorded: 0:12', 'show native elapsed text, no fabricated timer');
+assert.equal(rec.recShortTime(), '0:12', 'extract compact elapsed clock for MacBar red pill');
+assert.equal(rec.stopRecording(), true, 'stopRecording must activate spectacleTray to finish recording');
+assert.equal(activated, 1, 'stopRecording must invoke spectacleTray.activate()');
+
+// P1.3: captureDestination + buildCaptureServiceArgs contract across all 5 modes & options
+assert.equal(rec.captureDestination(), 'desktop');
+assert.deepEqual(
+    Array.from(rec.buildCaptureServiceArgs('screen', { destination: 'desktop', timerSec: 3, showPointer: true, dir: '/tmp/shots', clipboard: true, notify: true })),
+    ['screenshot', 'screen', '--desktop', '--clipboard', '--timer', '3', '--pointer']
+);
+assert.deepEqual(
+    Array.from(rec.buildCaptureServiceArgs('window', { destination: 'folder', timerSec: 10, showPointer: false, dir: '/tmp/shots', clipboard: false, notify: true })),
+    ['screenshot', 'window', '--directory', '/tmp/shots', '--timer', '10']
+);
+assert.deepEqual(
+    Array.from(rec.buildCaptureServiceArgs('region', { destination: 'clipboard', timerSec: 0, showPointer: true, dir: '/tmp/shots', clipboard: true, notify: false })),
+    ['screenshot', 'region', '--no-save', '--clipboard', '--no-notify', '--pointer']
+);
+assert.deepEqual(
+    Array.from(rec.buildCaptureServiceArgs('record-screen', { destination: 'desktop', timerSec: 0, showPointer: false })),
+    ['recording', 'screen']
+);
+assert.deepEqual(
+    Array.from(rec.buildCaptureServiceArgs('record-region', { destination: 'desktop', timerSec: 0, showPointer: true })),
+    ['recording', 'region', '--pointer']
+);
+rec.setCaptureDestination('clipboard');
+assert.equal(rec.captureDestination(), 'clipboard');
+assert.equal(rec.screenshotSave, false);
+assert.equal(rec.screenshotClipboard, true);
+rec.setCaptureDestination('folder');
+assert.equal(rec.captureDestination(), 'folder');
+assert.equal(rec.screenshotDesktop, false);
+assert.equal(rec.screenshotSave, true);
+
+// P1.3 review guardrails: duplicate recording blocked, overlapping countdown cancelled, lock blocks dispatch
+let timerStopped = 0;
+rec.captureCountdownTimer = { stop: () => { timerStopped++; }, restart: () => {} };
+rec.captureMode = 'region';
+rec.lastCaptureArgs = [];
+rec.PlasmaBackend.screenLocked = false;
+vm.runInContext(method('cancelCaptureCountdown') + '\n' + method('runCaptureMode'), rec);
+const callsBefore = calls.length;
+rec.recording = true;
+assert.deepEqual(Array.from(rec.runCaptureMode('record-screen')), [], 'must not spawn duplicate recording while active');
+assert.equal(calls.length, callsBefore);
+rec.recording = false;
+rec.captureCountdown = 3;
+rec.capturePendingRecordMode = 'record-screen';
+rec.runCaptureMode('screen');
+assert.equal(rec.captureCountdown, 0, 'dispatching screenshot must cancel pending recording countdown');
+assert.ok(timerStopped >= 1);
+rec.PlasmaBackend.screenLocked = true;
+assert.deepEqual(Array.from(rec.runCaptureMode('screen')), [], 'screenLocked must block capture dispatch');
+
+assert.ok(source.includes('WlrLayershell.namespace: "macshell-plasma-capture"'), 'Capture HUD LayerShell window must exist');
+assert.ok(source.includes('id: recordingPill'), 'Red Stop + elapsed-time pill must exist in MacBar');
 console.log('Control Center isolated behavior checks passed');
 
 const trayBody = source.match(/readonly property var spectacleTray: \{([\s\S]*?)\n    \}/)[1];
