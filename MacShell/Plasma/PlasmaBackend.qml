@@ -20,6 +20,7 @@ Singleton {
     property string notificationError: "Notification service is unavailable."
     property int appMenuRevision: 0
     property bool nativeBlurAvailable: false
+    property bool kdeConnectAvailable: false
     property var osdEvent: null
     property int lastOsdSeq: 0
     property string lastError: ""
@@ -79,6 +80,7 @@ Singleton {
         notificationError = notificationAvailable ? "" : String(s.notificationError || "Notification service is unavailable.");
         appMenuRevision = Number(s.appMenuRevision || 0);
         nativeBlurAvailable = connected && !!s.capabilities && s.capabilities.nativeBlurAvailable === true;
+        kdeConnectAvailable = connected && s.kdeConnectAvailable === true;
         if (connected && s.osdEvent && Number(s.osdEvent.seq || 0) > lastOsdSeq) {
             lastOsdSeq = Number(s.osdEvent.seq);
             osdEvent = s.osdEvent;

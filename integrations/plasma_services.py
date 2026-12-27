@@ -1587,6 +1587,20 @@ def parser() -> argparse.ArgumentParser:
     hotkeys = sub.add_parser("shortcuts")
     hotkeys.add_argument("shortcut_args", nargs=argparse.REMAINDER)
     hotkeys.set_defaults(handler=lambda args: json.loads(run([sys.executable, str(Path(__file__).with_name("plasma_shortcuts.py")), *args.shortcut_args]).stdout))
+    kc = sub.add_parser("kdeconnect", help="Query or control paired KDE Connect devices (zero auto-activation)")
+    kc.add_argument("kdeconnect_args", nargs=argparse.REMAINDER)
+    def _run_kdeconnect(args):
+        proc = run([sys.executable, str(Path(__file__).with_name("kdeconnect.py")), *args.kdeconnect_args], timeout=None, check=False)
+        raw = (proc.stdout or "").strip()
+        if raw:
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict):
+                    return parsed
+            except ValueError:
+                pass
+        raise ServiceError((proc.stderr or raw or "KDE Connect helper failed").strip())
+    kc.set_defaults(handler=_run_kdeconnect)
     profile = sub.add_parser("powerprofile")
     profile.add_argument("mode", choices=("state", "power-saver", "balanced", "performance"))
     profile.set_defaults(handler=powerprofile)

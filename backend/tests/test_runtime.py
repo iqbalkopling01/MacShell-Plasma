@@ -269,3 +269,17 @@ class SpotlightSafetyTests(unittest.TestCase):
             app.bus.call_blocking.side_effect = RuntimeError('bus down')
             app.capture_hud_toggle()
             launch.assert_not_called()
+
+    def test_kdeconnect_owner_changed_updates_snapshot_without_activation(self):
+        bus = mock.Mock()
+        bus.name_has_owner.return_value = False
+        app = bridge.BridgeApplication(bus, FakeGLib(), mock.Mock(), Path('/test/main.js'))
+        app.watch_kdeconnect()
+        self.assertFalse(app.kdeconnect_available)
+        bus.get_object.assert_not_called()
+        app.kdeconnect_owner_changed('org.kde.kdeconnect', '', ':1.99')
+        self.assertTrue(app.kdeconnect_available)
+        self.assertTrue(app.state.get('kdeConnectAvailable'))
+        app.kdeconnect_owner_changed('org.kde.kdeconnect', ':1.99', '')
+        self.assertFalse(app.kdeconnect_available)
+        self.assertFalse(app.state.get('kdeConnectAvailable'))

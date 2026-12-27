@@ -132,6 +132,29 @@ Scope {
             return JSON.stringify(root.runCaptureMode(mode || root.captureMode));
         }
         function captureStop(): bool { return root.stopRecording(); }
+        function continuityState(): string {
+            return JSON.stringify({
+                available: root.kdeConnectAvailable,
+                loading: root.kdeConnectLoading,
+                error: root.kdeConnectError,
+                devices: root.kdeConnectDevices,
+                transfers: root.kdeConnectTransfers,
+                sendingDevice: root.kdeConnectSendingDevice
+            });
+        }
+        function continuityRefresh(): void { root.refreshKdeConnect(); }
+        function continuityAction(action: string, devId: string, url: string): bool {
+            if (action === "send-file") return root.kdeConnectSendFile(devId, url);
+            if (action === "push-clipboard") return root.kdeConnectPushClipboard(devId);
+            if (action === "ring") return root.kdeConnectRing(devId);
+            return false;
+        }
+        function liveActivityState(): string {
+            return JSON.stringify({
+                count: root.liveActivities.length,
+                activities: root.liveActivities
+            });
+        }
         function layout(scale: real, font: string): void {
             root.validationScale = Math.max(0.75, Math.min(1.25, scale));
             root.validationFontFamily = ["", "Noto Sans", "DejaVu Sans"].indexOf(font) >= 0 ? font : "";
@@ -414,7 +437,7 @@ Scope {
         { id: "media",        label: I18n.tr("Media & Display") }
     ]
     function ccCategoryIds(cat) {
-        if (cat === "connectivity") return ["wifi", "bluetooth", "airplane", "focus"];
+        if (cat === "connectivity") return ["wifi", "bluetooth", "airplane", "focus", "continuity"];
         if (cat === "media") return ["nowplaying", "display", "sound", "nightshift", "keepawake", "record", "gaming"];
         return null;
     }
@@ -450,6 +473,7 @@ Scope {
         { id: "nightshift", label: I18n.tr("Night Shift"),   glyph: "nightshift", w: 1, h: 1, sizes: ccBtnSizes },
         { id: "keepawake",  label: I18n.tr("Keep Awake"),    glyph: "coffee",     w: 1, h: 1, sizes: ccBtnSizes },
         { id: "gaming",     label: I18n.tr("Game Mode"),     glyph: "gamepad",    w: 2, h: 1, sizes: ccBtnSizes },
+        { id: "continuity", label: I18n.tr("Continuity"),    glyph: "phone",      w: 2, h: 1, sizes: ccBtnSizes },
         { id: "record",     label: I18n.tr("Screen Recording"), glyph: "record",  w: 2, h: 1, sizes: ccBtnSizes },
         { id: "nowplaying", label: I18n.tr("Now Playing"),   glyph: "note",       w: 2, h: 2, sizes: [[2, 2], [4, 1], [4, 2]] },
         { id: "display",    label: I18n.tr("Display"),       glyph: "sun",        w: 4, h: 1, sizes: [[4, 1]] },
@@ -938,6 +962,16 @@ Scope {
                 rrect(2.2, 3.0, 13.6, 12.0, 2.0); ctx.stroke();
                 ctx.setLineDash([]);
                 circ(9, 9, 3.1); ctx.fill();
+            } else if (k === "phone") {
+                rrect(4.6, 1.8, 8.8, 14.4, 2.0); ctx.stroke();
+                line(7.4, 14.0, 10.6, 14.0);
+                line(8.0, 3.6, 10.0, 3.6);
+            } else if (k === "timer") {
+                circ(9, 10, 6.0); ctx.stroke();
+                line(7.2, 2.2, 10.8, 2.2);
+                line(9, 2.2, 9, 4.0);
+                line(9, 10, 9, 6.8);
+                line(9, 10, 11.4, 11.4);
             } else if (k === "mic") {
                 rrect(6.5, 1.8, 5, 8.6, 2.5); ctx.stroke();
                 ctx.beginPath(); ctx.arc(9, 8.4, 5, 0.12, PI - 0.12, false); ctx.stroke();
@@ -3315,6 +3349,203 @@ Scope {
         function open(): void { root.openCaptureHud(); }
         function close(): void { root.closeCaptureHud(); }
     }
+
+    // ═════════════ KDE CONNECT CONTINUITY & LIVE ACTIVITIES (P1.4) ═════════════
+    // Zero polling when org.kde.kdeconnect has no bus owner: PlasmaBackend.kdeConnectAvailable
+    // tracks NameOwnerChanged passively from macshell-plasma-bridge without auto-activation.
+    readonly property bool kdeConnectAvailable: PlasmaBackend.kdeConnectAvailable
+    property var kdeConnectDevices: []
+    property var kdeConnectTransfers: []
+    property bool kdeConnectLoading: false
+    property string kdeConnectError: ""
+    property string kdeConnectSendingDevice: ""
+    property string kdeConnectSendingLabel: ""
+    onKdeConnectAvailableChanged: {
+        if (kdeConnectAvailable) {
+            refreshKdeConnect();
+        } else {
+            kdeConnectDevices = [];
+            kdeConnectTransfers = [];
+            kdeConnectLoading = false;
+            kdeConnectError = "";
+            kdeConnectSendingDevice = "";
+            kdeConnectSendingLabel = "";
+        }
+    }
+    function primaryContinuityDevice(devices) {
+        if (!Array.isArray(devices) || devices.length === 0) return null;
+        return devices[0] || null;
+    }
+    function continuityBatteryText(dev) {
+        if (!dev || dev.battery === null || dev.battery === undefined || Number(dev.battery) < 0) return "";
+        return Math.round(Number(dev.battery)) + "%" + (dev.charging ? (" \u00b7 " + I18n.tr("Charging")) : "");
+    }
+    function refreshKdeConnect() {
+        if (!kdeConnectAvailable || kcStatusProc.running) return;
+        kdeConnectLoading = true;
+        kcStatusProc.command = [PlasmaBackend.serviceExecutable, "kdeconnect", "status"];
+        kcStatusProc.running = true;
+    }
+    function kdeConnectSendFile(devId, url) {
+        if (!kdeConnectAvailable || PlasmaBackend.screenLocked || !devId || kcActionProc.running) return false;
+        var devName = "";
+        for (var i = 0; i < kdeConnectDevices.length; i++) {
+            if (kdeConnectDevices[i].id === devId) { devName = kdeConnectDevices[i].name; break; }
+        }
+        kdeConnectError = "";
+        kdeConnectSendingDevice = String(devId);
+        kdeConnectSendingLabel = devName || I18n.tr("Device");
+        var args = [PlasmaBackend.serviceExecutable, "kdeconnect", "send-file", String(devId)];
+        if (url && String(url) !== "") args.push("--url", String(url));
+        kcActionProc.command = args;
+        kcActionProc.running = true;
+        return true;
+    }
+    function kdeConnectPushClipboard(devId) {
+        if (!kdeConnectAvailable || PlasmaBackend.screenLocked || !devId || kcActionProc.running) return false;
+        kdeConnectError = "";
+        kcActionProc.command = [PlasmaBackend.serviceExecutable, "kdeconnect", "push-clipboard", String(devId)];
+        kcActionProc.running = true;
+        return true;
+    }
+    function kdeConnectRing(devId) {
+        if (!kdeConnectAvailable || PlasmaBackend.screenLocked || !devId || kcActionProc.running) return false;
+        kdeConnectError = "";
+        kcActionProc.command = [PlasmaBackend.serviceExecutable, "kdeconnect", "ring", String(devId)];
+        kcActionProc.running = true;
+        return true;
+    }
+    Timer {
+        id: kcRefreshDelay
+        interval: 280
+        repeat: false
+        onTriggered: if (root.kdeConnectAvailable) root.refreshKdeConnect()
+    }
+    Process {
+        id: kcStatusProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.kdeConnectLoading = false;
+                if (!root.kdeConnectAvailable) return;
+                try {
+                    var parsed = JSON.parse(text);
+                    if (parsed && parsed.ok && parsed.available) {
+                        root.kdeConnectDevices = Array.isArray(parsed.devices) ? parsed.devices : [];
+                        root.kdeConnectTransfers = Array.isArray(parsed.transfers) ? parsed.transfers : [];
+                        root.kdeConnectError = "";
+                    } else {
+                        root.kdeConnectDevices = [];
+                        root.kdeConnectTransfers = [];
+                        if (parsed && parsed.error) root.kdeConnectError = String(parsed.error);
+                    }
+                } catch (e) {
+                    root.kdeConnectDevices = [];
+                    root.kdeConnectTransfers = [];
+                }
+            }
+        }
+        onExited: { root.kdeConnectLoading = false; }
+    }
+    Process {
+        id: kcActionProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.kdeConnectSendingDevice = "";
+                root.kdeConnectSendingLabel = "";
+                try {
+                    var res = JSON.parse(text);
+                    if (res && !res.ok && res.error) root.kdeConnectError = String(res.error);
+                    else root.kdeConnectError = "";
+                } catch (e) {}
+                if (root.kdeConnectAvailable) root.refreshKdeConnect();
+            }
+        }
+        onExited: {
+            root.kdeConnectSendingDevice = "";
+            root.kdeConnectSendingLabel = "";
+        }
+    }
+    function computeLiveActivities(recordingActive, recText, countdownSec, clockObj, transfers, sendingDev, sendingLabel) {
+        var out = [];
+        if (recordingActive) {
+            out.push({
+                id: "recording",
+                kind: "recording",
+                accent: "#FF3B30",
+                glyph: "stoprec",
+                title: I18n.tr("Screen Recording"),
+                subtitle: I18n.tr("Spectacle Wayland"),
+                badge: String(recText || I18n.tr("REC")),
+                progress: -1,
+                actionLabel: I18n.tr("Stop")
+            });
+        } else if (Number(countdownSec) > 0) {
+            out.push({
+                id: "countdown",
+                kind: "countdown",
+                accent: "#FF3B30",
+                glyph: "record",
+                title: I18n.tr("Starting Recording"),
+                subtitle: I18n.tr("Countdown"),
+                badge: Number(countdownSec) + "s",
+                progress: -1,
+                actionLabel: I18n.tr("Cancel")
+            });
+        }
+        if (clockObj && clockObj.timer && (clockObj.timer.state === "running" || clockObj.timer.state === "paused")) {
+            var left = typeof clockObj.timerLeft === "function" ? Number(clockObj.timerLeft()) : Number(clockObj.timer.left || 0);
+            var total = Number(clockObj.timer.total || 0);
+            var badge = typeof clockObj.fmtDur === "function" ? String(clockObj.fmtDur(left)) : String(Math.ceil(left / 1000) + "s");
+            out.push({
+                id: "clock-timer",
+                kind: "timer",
+                accent: "#FF9F0A",
+                glyph: "timer",
+                title: String(clockObj.timer.label || I18n.tr("Timer")),
+                subtitle: clockObj.timer.state === "paused" ? I18n.tr("Paused") : I18n.tr("Clock"),
+                badge: badge,
+                progress: total > 0 ? Math.max(0, Math.min(1, 1 - (left / total))) : -1,
+                paused: clockObj.timer.state === "paused",
+                actionLabel: I18n.tr("Open")
+            });
+        }
+        var list = Array.isArray(transfers) ? transfers : [];
+        for (var i = 0; i < list.length; i++) {
+            var tr = list[i];
+            if (!tr) continue;
+            var pct = Number(tr.progress);
+            out.push({
+                id: "transfer-" + String(tr.id || i),
+                kind: "transfer",
+                accent: "#0A84FF",
+                glyph: "phone",
+                title: String(tr.fileName || tr.deviceName || I18n.tr("File Transfer")),
+                subtitle: String(tr.deviceName || I18n.tr("KDE Connect")),
+                badge: (isFinite(pct) && pct >= 0) ? (Math.round(pct) + "%") : I18n.tr("Sending"),
+                progress: (isFinite(pct) && pct >= 0) ? Math.max(0, Math.min(1, pct / 100)) : -1,
+                actionLabel: ""
+            });
+        }
+        if (sendingDev && String(sendingDev) !== "") {
+            out.push({
+                id: "transfer-sending",
+                kind: "transfer",
+                accent: "#0A84FF",
+                glyph: "phone",
+                title: I18n.tr("Sending File\u2026"),
+                subtitle: String(sendingLabel || I18n.tr("KDE Connect")),
+                badge: I18n.tr("Sending"),
+                progress: -1,
+                actionLabel: ""
+            });
+        }
+        return out;
+    }
+    readonly property var liveActivities: {
+        var _clk = (hub && hub.clock) ? hub.clock : null;
+        var _tick = (_clk && _clk.timer && _clk.timer.state === "running") ? _clk.nowMs : 0;
+        return computeLiveActivities(recording, recShortTime(), captureCountdown, _clk, kdeConnectTransfers, kdeConnectSendingDevice, kdeConnectSendingLabel);
+    }
     function pickColor() { PlasmaBackend.service(["colorpick"]); }
     // recent files / folders for the Files button (assets/recent-files.sh)
     Process {
@@ -5589,7 +5820,7 @@ Scope {
                 }
                 // bounding box of all glass that is on screen right now (popovers, notification popups) + a refraction margin
                 readonly property rect glassRect: {
-                    var items = [menuPop, cc, cal, wifiPop, btPop, trayPop, notifPop, toastArea, volPop, kbPop, batPop], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
+                    var items = [menuPop, cc, cal, wifiPop, btPop, trayPop, notifPop, toastArea, volPop, kbPop, batPop, liveActivityPop], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
                     for (var i = 0; i < items.length; i++) {
                         var it = items[i];
                         if (!it.visible) continue;
@@ -5599,8 +5830,14 @@ Scope {
                     return any ? Qt.rect(x0 - 64, y0 - 64, x1 - x0 + 128, y1 - y0 + 128) : Qt.rect(0, 0, 0, 0);
                 }
                 readonly property bool isMenu: pop.indexOf("native:") === 0 || ["apple", "app", "file", "edit", "view", "window", "help"].indexOf(pop) >= 0
-                readonly property bool anyVisible: menuPop.visible || cc.visible || cal.visible || wifiPop.visible || btPop.visible || trayPop.visible || notifPop.visible || toastArea.visible || volPop.visible || kbPop.visible || batPop.visible
+                readonly property bool anyVisible: menuPop.visible || cc.visible || cal.visible || wifiPop.visible || btPop.visible || trayPop.visible || notifPop.visible || toastArea.visible || volPop.visible || kbPop.visible || batPop.visible || liveActivityPop.visible
                 onAnyVisibleChanged: root.popCount += (anyVisible ? 1 : -1)
+                Connections {
+                    target: root
+                    function onLiveActivitiesChanged() {
+                        if (ui.pop === "liveactivity" && root.liveActivities.length === 0) ui.pop = "";
+                    }
+                }
                 onPopChanged: {
                     if (pop.indexOf("native:") === 0) { nativeParents=[]; loadNative(Number(pop.substring(7))); }
                     if (pop !== "" && pop !== "spot") toneT.restart();
@@ -5615,7 +5852,9 @@ Scope {
                     if (root.notifOpen) root.notifUnread = 0;
                     if (pop === "wifi") { root.wifiError = ""; root.scanWifi(); root.refreshConnections(); }
                     if (pop === "bt") { root.btError = ""; root.scanBt(); root.refreshBt(); }
-                    if (pop === "battery") { root.refreshPowerProfile(); }
+                    if (pop === "battery") { root.refreshPowerProfile(); if (root.kdeConnectAvailable) kcRefreshDelay.restart(); }
+                    if (pop === "cc" && root.kdeConnectAvailable) { kcRefreshDelay.restart(); }
+                    if (pop === "liveactivity" && root.kdeConnectAvailable) { kcRefreshDelay.restart(); }
                     if (pop === "spot") {
                         var previous = PlasmaBackend.activeWindowId || PlasmaBackend.lastActiveWindowId;
                         var previousWindow = PlasmaBackend.windowObjects[previous];
@@ -6214,47 +6453,141 @@ Scope {
                         scale: root.barWidgetScale
                         spacing: 0
 
-                        // Active screen recording Stop + elapsed-time pill (P1.3)
+                        // Tahoe Live Activities capsule (P1.4) + Red Stop Recording pill (P1.3)
                         Item {
-                            id: recordingPill
-                            readonly property bool shown: root.recording || root.captureCountdown > 0
+                            id: liveActivityPill
+                            readonly property var primaryAct: root.liveActivities.length > 0 ? root.liveActivities[0] : null
+                            readonly property bool shown: primaryAct !== null
+                            readonly property bool isRec: primaryAct !== null && (primaryAct.kind === "recording" || primaryAct.kind === "countdown")
                             visible: shown
-                            width: shown ? recPillBg.width + 6 : 0
+                            width: shown ? laRow.implicitWidth + 8 : 0
                             height: 28
-                            Rectangle {
-                                id: recPillBg
+
+                            Row {
+                                id: laRow
                                 anchors.centerIn: parent
-                                width: recPillRow.implicitWidth + 14
-                                height: 20
-                                radius: 10
-                                color: recPillMa.pressed ? "#D72C22" : (recPillMa.containsMouse ? "#FF574D" : "#FF3B30")
-                                Row {
-                                    id: recPillRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    Glyph {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 12; height: 12
-                                        kind: root.captureCountdown > 0 ? "record" : "stoprec"
-                                        color: "#FFFFFF"
-                                    }
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: root.captureCountdown > 0 ? (root.captureCountdown + "s") : root.recShortTime()
-                                        color: "#FFFFFF"
-                                        font.family: root.fontForWeight(Font.DemiBold, bpal.fam)
-                                        font.pixelSize: 11
-                                        font.weight: Font.DemiBold
+                                spacing: 4
+
+                                // Red Stop + elapsed-time pill for recording / countdown (P1.3)
+                                Item {
+                                    id: recordingPill
+                                    readonly property bool shown: root.recording || root.captureCountdown > 0
+                                    visible: shown
+                                    width: shown ? recPillBg.width : 0
+                                    height: 28
+                                    Rectangle {
+                                        id: recPillBg
+                                        anchors.centerIn: parent
+                                        width: recPillRow.implicitWidth + 14
+                                        height: 20
+                                        radius: 10
+                                        color: recPillMa.pressed ? "#D72C22" : (recPillMa.containsMouse ? "#FF574D" : "#FF3B30")
+                                        Row {
+                                            id: recPillRow
+                                            anchors.centerIn: parent
+                                            spacing: 5
+                                            Glyph {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 12; height: 12
+                                                kind: root.captureCountdown > 0 ? "record" : "stoprec"
+                                                color: "#FFFFFF"
+                                            }
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: root.captureCountdown > 0 ? (root.captureCountdown + "s") : root.recShortTime()
+                                                color: "#FFFFFF"
+                                                font.family: root.fontForWeight(Font.DemiBold, bpal.fam)
+                                                font.pixelSize: 11
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+                                        MouseArea {
+                                            id: recPillMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (root.captureCountdown > 0) root.cancelCaptureCountdown();
+                                                else root.stopRecording();
+                                            }
+                                        }
                                     }
                                 }
-                                MouseArea {
-                                    id: recPillMa
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (root.captureCountdown > 0) root.cancelCaptureCountdown();
-                                        else root.stopRecording();
+
+                                // Live Activity capsule (Timers, KDE Connect Transfers, or multi-activity expander)
+                                Item {
+                                    id: laCapsule
+                                    readonly property var nonRecAct: {
+                                        for (var i = 0; i < root.liveActivities.length; i++) {
+                                            if (root.liveActivities[i].kind !== "recording" && root.liveActivities[i].kind !== "countdown")
+                                                return root.liveActivities[i];
+                                        }
+                                        return null;
+                                    }
+                                    readonly property bool shown: nonRecAct !== null || (root.liveActivities.length > 0 && !recordingPill.shown)
+                                    visible: shown
+                                    width: shown ? laCapBg.width : 0
+                                    height: 28
+                                    Rectangle {
+                                        id: laCapBg
+                                        anchors.centerIn: parent
+                                        width: laCapRow.implicitWidth + 14
+                                        height: 20
+                                        radius: 10
+                                        color: ui.pop === "liveactivity"
+                                               ? (bpal.dark ? Qt.rgba(1, 1, 1, 0.24) : Qt.rgba(0, 0, 0, 0.16))
+                                               : (laCapMa.containsMouse
+                                                  ? (bpal.dark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.12))
+                                                  : (bpal.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)))
+                                        border.width: 1
+                                        border.color: bpal.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.10)
+                                        Row {
+                                            id: laCapRow
+                                            anchors.centerIn: parent
+                                            spacing: 5
+                                            Glyph {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 12; height: 12
+                                                kind: laCapsule.nonRecAct ? laCapsule.nonRecAct.glyph : "timer"
+                                                color: laCapsule.nonRecAct ? laCapsule.nonRecAct.accent : bpal.fg
+                                            }
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: laCapsule.nonRecAct ? laCapsule.nonRecAct.badge : ""
+                                                color: bpal.fg
+                                                font.family: root.fontForWeight(Font.DemiBold, bpal.fam)
+                                                font.pixelSize: 11
+                                                font.weight: Font.DemiBold
+                                            }
+                                            Rectangle {
+                                                visible: root.liveActivities.length > 1
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 15; height: 14; radius: 7
+                                                color: root.accent
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: String(root.liveActivities.length)
+                                                    color: "#FFFFFF"
+                                                    font.pixelSize: 9; font.weight: Font.Bold
+                                                }
+                                            }
+                                        }
+                                        Timer {
+                                            id: laHoverOpen
+                                            interval: 280
+                                            repeat: false
+                                            onTriggered: if (laCapMa.containsMouse && ui.pop !== "liveactivity" && root.liveActivities.length > 0)
+                                                             ui.openPop("liveactivity", liveActivityPill.mapToItem(ui, 0, 0).x + liveActivityPill.width / 2)
+                                        }
+                                        MouseArea {
+                                            id: laCapMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onEntered: if (ui.pop === "" && root.liveActivities.length > 0) laHoverOpen.restart()
+                                            onExited: laHoverOpen.stop()
+                                            onClicked: { laHoverOpen.stop(); ui.openPop("liveactivity", liveActivityPill.mapToItem(ui, 0, 0).x + liveActivityPill.width / 2); }
+                                        }
                                     }
                                 }
                             }
@@ -7105,6 +7438,79 @@ Scope {
 
                             Rectangle { width: parent.width; height: 1; color: pal.sep }
 
+                            // Connected KDE Connect Devices battery section (P1.4 — hidden when daemon absent or no paired devices)
+                            Column {
+                                id: batKcCol
+                                readonly property var batteryDevices: {
+                                    if (!root.kdeConnectAvailable || !Array.isArray(root.kdeConnectDevices)) return [];
+                                    var out = [];
+                                    for (var i = 0; i < root.kdeConnectDevices.length; i++) {
+                                        var d = root.kdeConnectDevices[i];
+                                        if (d && d.battery !== null && d.battery !== undefined && Number(d.battery) >= 0) out.push(d);
+                                    }
+                                    return out;
+                                }
+                                visible: batteryDevices.length > 0
+                                width: parent.width
+                                spacing: 5
+                                Text {
+                                    x: 6
+                                    text: I18n.tr("Connected Devices")
+                                    color: pal.fg2
+                                    font.family: root.fontForWeight(Font.DemiBold, pal.fam); font.pixelSize: 11; font.weight: Font.DemiBold
+                                }
+                                Repeater {
+                                    model: batKcCol.batteryDevices
+                                    delegate: Item {
+                                        id: kcBatRow
+                                        required property var modelData
+                                        width: batKcCol.width; height: 34
+                                        Glyph {
+                                            x: 8; anchors.verticalCenter: parent.verticalCenter
+                                            width: 15; height: 15
+                                            kind: "phone"; color: pal.fg
+                                        }
+                                        Column {
+                                            x: 30; anchors.verticalCenter: parent.verticalCenter
+                                            width: parent.width - 96
+                                            spacing: 3
+                                            Text {
+                                                width: parent.width; elide: Text.ElideRight
+                                                text: String(kcBatRow.modelData.name || "")
+                                                color: pal.fg
+                                                font.family: root.fontForWeight(Font.Medium, pal.fam); font.pixelSize: 12; font.weight: Font.Medium
+                                            }
+                                            Rectangle {
+                                                width: parent.width; height: 4; radius: 2
+                                                color: pal.track
+                                                Rectangle {
+                                                    width: Math.max(3, parent.width * Math.min(1, Math.max(0, Number(kcBatRow.modelData.battery) / 100)))
+                                                    height: parent.height; radius: 2
+                                                    color: kcBatRow.modelData.charging ? "#30D158" : (Number(kcBatRow.modelData.battery) <= 20 ? "#FF453A" : "#30D158")
+                                                }
+                                            }
+                                        }
+                                        Row {
+                                            anchors.right: parent.right; anchors.rightMargin: 8
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 3
+                                            Glyph {
+                                                visible: !!kcBatRow.modelData.charging
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 11; height: 11; kind: "bolt"; color: "#30D158"
+                                            }
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: Math.round(Number(kcBatRow.modelData.battery)) + "%"
+                                                color: pal.fg
+                                                font.family: root.fontForWeight(Font.DemiBold, pal.fam); font.pixelSize: 12; font.weight: Font.DemiBold
+                                            }
+                                        }
+                                    }
+                                }
+                                Rectangle { width: parent.width; height: 1; color: pal.sep }
+                            }
+
                             // Battery Settings... shortcut -> kcmshell6 kcm_powerdevilprofilesconfig
                             Item {
                                 width: parent.width; height: 30
@@ -7133,6 +7539,161 @@ Scope {
                     }
                 }
 
+                // ═════════ Tahoe Live Activities Popover (P1.4, zero-FBO Spring glass) ═════════
+                Item {
+                    id: liveActivityPop
+                    z: 24
+                    readonly property bool latchOn: ui.pop === "liveactivity" && root.liveActivities.length > 0
+                    property real mx: ui.width - 260
+                    onLatchOnChanged: if (latchOn) mx = ui.menuX
+                    readonly property real fullW: 300
+                    readonly property real fullH: Math.max(88, laPopCol.implicitHeight + 24)
+                    readonly property real ps: root.barPopupScale
+                    readonly property real dstX: Math.max(6, Math.min(ui.width - fullW * ps - 8, liveActivityPop.mx - fullW * ps / 2))
+                    readonly property real dstY: root.barH + 6
+                    readonly property bool opening: latchOn
+                    Spring {
+                        id: laOpenSp
+                        target: liveActivityPop.opening ? 1 : 0
+                        response: liveActivityPop.opening ? 0.24 : 0.16
+                        damping: 0.92
+                        animated: win.visible && !root.effectiveReduceMotion && !PlasmaVisuals.reducedMotion && !PlasmaVisuals.gaming
+                    }
+                    readonly property real t: laOpenSp.value
+                    readonly property real contentT: Math.max(0, Math.min(1, (t - 0.16) / 0.84))
+                    x: dstX + fullW * ps * (1 - (0.94 + 0.06 * t)) * 0.5
+                    y: dstY
+                    width: fullW; height: fullH
+                    transformOrigin: Item.TopLeft
+                    scale: ps * (0.94 + 0.06 * t)
+                    opacity: Math.max(0, Math.min(1, t * 1.15))
+                    visible: t > 0.01 && root.liveActivities.length > 0
+
+                    PopGlassCtx { id: laPopGlass; pop: liveActivityPop; frame: ui; source: ui.glassSrc; fullW: liveActivityPop.fullW; fullH: liveActivityPop.fullH }
+                    GGlass { anchors.fill: parent; gx: laPopGlass.ctx; cornerR: Math.min(24, 8 + 16 * liveActivityPop.t); thickness: 22; shadowAmt: 0; flatInner: 1 }
+                    MenuBorder { z: 2; anchors.fill: parent; cornerR: Math.min(24, 8 + 16 * liveActivityPop.t); dark: laPopGlass.ctx.dark; tint: laPopGlass.ctx.borderTint; amount: 1 }
+
+                    MouseArea { anchors.fill: parent }
+                    Column {
+                        id: laPopCol
+                        x: 12; y: 12 + 8 * (1 - liveActivityPop.contentT)
+                        width: liveActivityPop.fullW - 24
+                        opacity: liveActivityPop.contentT
+                        spacing: 8
+
+                        Text {
+                            x: 4
+                            text: I18n.tr("Live Activities")
+                            color: pal.fg2
+                            font.family: root.fontForWeight(Font.DemiBold, pal.fam)
+                            font.pixelSize: 11; font.weight: Font.DemiBold
+                        }
+
+                        Repeater {
+                            model: root.liveActivities
+                            delegate: Rectangle {
+                                id: laCard
+                                required property var modelData
+                                width: laPopCol.width
+                                height: laCardCol.implicitHeight + 16
+                                radius: 14
+                                color: pal.dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.05)
+
+                                Column {
+                                    id: laCardCol
+                                    x: 10; y: 8
+                                    width: parent.width - 20
+                                    spacing: 6
+
+                                    Item {
+                                        width: parent.width; height: 28
+                                        Rectangle {
+                                            x: 0; anchors.verticalCenter: parent.verticalCenter
+                                            width: 26; height: 26; radius: 13
+                                            color: laCard.modelData.accent || root.accent
+                                            Glyph {
+                                                anchors.centerIn: parent; width: 13; height: 13
+                                                kind: laCard.modelData.glyph || "timer"
+                                                color: "#FFFFFF"
+                                            }
+                                        }
+                                        Column {
+                                            anchors.left: parent.left; anchors.leftMargin: 34
+                                            anchors.right: laRightRow.left; anchors.rightMargin: 8
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 1
+                                            Text {
+                                                width: parent.width; elide: Text.ElideRight
+                                                text: String(laCard.modelData.title || "")
+                                                color: pal.fg
+                                                font.family: root.fontForWeight(Font.DemiBold, pal.fam)
+                                                font.pixelSize: 12; font.weight: Font.DemiBold
+                                            }
+                                            Text {
+                                                width: parent.width; elide: Text.ElideRight
+                                                text: String(laCard.modelData.subtitle || "")
+                                                color: pal.fg2
+                                                font.family: root.fontForWeight(Font.Normal, pal.fam)
+                                                font.pixelSize: 11
+                                            }
+                                        }
+                                        Row {
+                                            id: laRightRow
+                                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 6
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: String(laCard.modelData.badge || "")
+                                                color: pal.fg
+                                                font.family: root.fontForWeight(Font.DemiBold, pal.fam)
+                                                font.pixelSize: 12; font.weight: Font.DemiBold
+                                            }
+                                            Rectangle {
+                                                visible: String(laCard.modelData.actionLabel || "") !== ""
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: laActTxt.implicitWidth + 14; height: 22; radius: 11
+                                                color: laCard.modelData.kind === "recording" || laCard.modelData.kind === "countdown"
+                                                       ? "#FF3B30" : pal.btnOff
+                                                Text {
+                                                    id: laActTxt; anchors.centerIn: parent
+                                                    text: String(laCard.modelData.actionLabel || "")
+                                                    color: laCard.modelData.kind === "recording" || laCard.modelData.kind === "countdown" ? "#FFFFFF" : pal.fg
+                                                    font.family: root.fontForWeight(Font.DemiBold, pal.fam)
+                                                    font.pixelSize: 10; font.weight: Font.DemiBold
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        var kind = laCard.modelData.kind;
+                                                        if (kind === "recording") root.stopRecording();
+                                                        else if (kind === "countdown") root.cancelCaptureCountdown();
+                                                        else if (kind === "timer" && root.hub && root.hub.clock && typeof root.hub.clock.open === "function") {
+                                                            ui.pop = "";
+                                                            root.hub.clock.open("timers");
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Live progress bar when deterministic progress [0..1] is available
+                                    Rectangle {
+                                        visible: Number(laCard.modelData.progress) >= 0
+                                        width: parent.width; height: 5; radius: 2.5
+                                        color: pal.track
+                                        Rectangle {
+                                            width: Math.max(4, parent.width * Math.max(0, Math.min(1, Number(laCard.modelData.progress))))
+                                            height: parent.height; radius: 2.5
+                                            color: laCard.modelData.accent || root.accent
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // ═════════ notification popups (top right, under the bar) ═════════
                 Item {
                     id: toastMask
@@ -7148,7 +7709,7 @@ Scope {
                     // a menu / popover open where the notifications are: they slide down below it, and back up after
                     readonly property real popBottom: {
                         if (ui.pop === "" || ui.pop === "spot") return 0;
-                        var items = [menuPop, cc, cal, wifiPop, trayPop, volPop, kbPop, batPop], b = 0;
+                        var items = [menuPop, cc, cal, wifiPop, trayPop, volPop, kbPop, batPop, liveActivityPop], b = 0;
                         for (var i = 0; i < items.length; i++) {
                             var it = items[i];
                             if (!it || !it.visible) continue;
@@ -8681,7 +9242,8 @@ Scope {
                           : (ui.ccPage === "bt" ? ccBtPage.height
                           : (ui.ccPage === "focus" ? ccFocusPage.height
                           : (ui.ccPage === "sound" ? ccSoundPage.height
-                          : (ui.ccPage === "display" ? ccDisplayPage.height : ccCol.height)))))
+                          : (ui.ccPage === "display" ? ccDisplayPage.height
+                          : (ui.ccPage === "continuity" ? ccContinuityPage.height : ccCol.height))))))
                     x: Math.max(8, ui.width - width - 10)
                     y: root.barH + 8
                     // opening (ColorOS 17): the panel springs out from the Control Center button, overshoots a little and
@@ -8827,6 +9389,7 @@ Scope {
                         case "sound": return cSound;
                         case "record": return cRecord;
                         case "gaming": return cGaming;
+                        case "continuity": return cContinuity;
                         }
                         return null;
                     }
@@ -8896,6 +9459,23 @@ Scope {
                             title: I18n.tr("Game Mode")
                             subtitle: root.gamingAutoActive && !root.gamingMode ? I18n.tr("On (game detected)") : (root.gaming ? I18n.tr("On") : (root.gamingAuto ? I18n.tr("Auto") : I18n.tr("Off")))
                             onClicked: root.gamingMode = !root.gaming
+                        }
+                    }
+                    Component {
+                        id: cContinuity
+                        CCButton {
+                            readonly property var dev: root.primaryContinuityDevice(root.kdeConnectDevices)
+                            t: ccPal; gx: ccg
+                            on: root.kdeConnectAvailable && dev !== null
+                            enabled: root.kdeConnectAvailable && dev !== null
+                            kind: "phone"; onTint: String(root.accent)
+                            title: dev ? String(dev.name) : I18n.tr("Continuity")
+                            subtitle: !root.kdeConnectAvailable ? I18n.tr("Unavailable")
+                                    : (!dev ? I18n.tr("No Paired Devices")
+                                    : (root.continuityBatteryText(dev) || (dev.networkType ? String(dev.networkType) : I18n.tr("Connected"))))
+                            hasArrow: root.kdeConnectAvailable && dev !== null
+                            onClicked: if (root.kdeConnectAvailable && dev) ui.ccPage = "continuity"
+                            onArrowClicked: if (root.kdeConnectAvailable && dev) ui.ccPage = "continuity"
                         }
                     }
                     Component {
@@ -9809,6 +10389,173 @@ Scope {
                         }
                     }
 
+                    // Continuity (KDE Connect) subpage inside Control Center (P1.4)
+                    Item {
+                        id: ccContinuityPage
+                        readonly property bool shown: ui.ccPage === "continuity"
+                        width: parent.width
+                        height: kcPageCol.implicitHeight + 24
+                        opacity: shown ? 1 : 0
+                        visible: opacity > 0.01
+                        Behavior on opacity { NumberAnimation { duration: PlasmaVisuals.motion(180); easing.type: Easing.OutCubic } }
+                        GGlass { visible: root.ccStyle !== "macos"; anchors.fill: parent; gx: ccg; cornerR: 26; thickness: 22; shadowAmt: 0.45 }
+                        CornerBorder { visible: root.ccStyle !== "macos"; z: 2; anchors.fill: parent; cornerR: 26; dark: ccg.dark; tint: ccg.borderTint; amount: ccg.borderAmount; lineW: 0.8 }
+                        MouseArea { anchors.fill: parent }
+                        Column {
+                            id: kcPageCol
+                            x: 12; y: 12
+                            width: parent.width - 24
+                            spacing: 8
+
+                            Item {
+                                width: parent.width; height: 28
+                                Rectangle {
+                                    width: 24; height: 24; radius: 12; anchors.verticalCenter: parent.verticalCenter
+                                    color: kcBackMa.containsMouse ? ccPal.hover : "transparent"
+                                    Glyph { anchors.centerIn: parent; width: 14; height: 14; kind: "chevL"; color: ccPal.fg }
+                                    MouseArea { id: kcBackMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ui.ccPage = "" }
+                                }
+                                Text {
+                                    x: 30; anchors.verticalCenter: parent.verticalCenter
+                                    text: I18n.tr("Continuity")
+                                    color: ccPal.fg
+                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 13; font.weight: Font.DemiBold
+                                }
+                            }
+
+                            Text {
+                                visible: root.kdeConnectError !== ""
+                                width: parent.width; wrapMode: Text.WordWrap
+                                text: root.kdeConnectError
+                                color: "#FF453A"
+                                font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 11
+                            }
+
+                            Text {
+                                visible: !root.kdeConnectAvailable || root.kdeConnectDevices.length === 0
+                                x: 6; width: parent.width - 12; wrapMode: Text.WordWrap
+                                text: !root.kdeConnectAvailable ? I18n.tr("KDE Connect daemon is not running.") : I18n.tr("No paired and reachable devices.")
+                                color: ccPal.fg2
+                                font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 12
+                            }
+
+                            Repeater {
+                                model: root.kdeConnectAvailable ? root.kdeConnectDevices : []
+                                delegate: Rectangle {
+                                    id: kcDevCard
+                                    required property var modelData
+                                    width: kcPageCol.width
+                                    height: kcDevCol.implicitHeight + 20
+                                    radius: 16
+                                    color: ccPal.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.05)
+
+                                    Column {
+                                        id: kcDevCol
+                                        x: 12; y: 10
+                                        width: parent.width - 24
+                                        spacing: 8
+
+                                        Item {
+                                            width: parent.width; height: 30
+                                            Rectangle {
+                                                width: 28; height: 28; radius: 14; anchors.verticalCenter: parent.verticalCenter
+                                                color: root.accent
+                                                Glyph { anchors.centerIn: parent; width: 14; height: 14; kind: "phone"; color: "#FFFFFF" }
+                                            }
+                                            Column {
+                                                x: 36; anchors.verticalCenter: parent.verticalCenter
+                                                width: parent.width - 104
+                                                spacing: 1
+                                                Text {
+                                                    width: parent.width; elide: Text.ElideRight
+                                                    text: String(kcDevCard.modelData.name || "")
+                                                    color: ccPal.fg
+                                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 13; font.weight: Font.DemiBold
+                                                }
+                                                Text {
+                                                    width: parent.width; elide: Text.ElideRight
+                                                    readonly property string batStr: root.continuityBatteryText(kcDevCard.modelData)
+                                                    readonly property string netStr: kcDevCard.modelData.networkType ? String(kcDevCard.modelData.networkType) : ""
+                                                    text: (batStr && netStr) ? (batStr + "  \u00b7  " + netStr) : (batStr || netStr || I18n.tr("Connected"))
+                                                    color: ccPal.fg2
+                                                    font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 11
+                                                }
+                                            }
+                                            Row {
+                                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                                spacing: 3
+                                                Glyph {
+                                                    visible: !!kcDevCard.modelData.charging
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    width: 11; height: 11; kind: "bolt"; color: "#30D158"
+                                                }
+                                                Text {
+                                                    visible: kcDevCard.modelData.battery !== null && kcDevCard.modelData.battery !== undefined && Number(kcDevCard.modelData.battery) >= 0
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: Math.round(Number(kcDevCard.modelData.battery)) + "%"
+                                                    color: ccPal.fg
+                                                    font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 12; font.weight: Font.DemiBold
+                                                }
+                                            }
+                                        }
+
+                                        Row {
+                                            width: parent.width; spacing: 6
+                                            Rectangle {
+                                                width: Math.floor((parent.width - 12) / 3); height: 28; radius: 10
+                                                opacity: kcDevCard.modelData.canShare ? 1 : 0.4
+                                                color: kcSendMa.containsMouse && kcDevCard.modelData.canShare ? root.accent : ccPal.btnOff
+                                                Text {
+                                                    anchors.centerIn: parent; text: I18n.tr("Send File")
+                                                    color: kcSendMa.containsMouse && kcDevCard.modelData.canShare ? "#FFFFFF" : ccPal.fg
+                                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 11; font.weight: Font.Medium
+                                                }
+                                                MouseArea {
+                                                    id: kcSendMa; anchors.fill: parent; hoverEnabled: true
+                                                    enabled: !!kcDevCard.modelData.canShare
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: root.kdeConnectSendFile(kcDevCard.modelData.id, "")
+                                                }
+                                            }
+                                            Rectangle {
+                                                width: Math.floor((parent.width - 12) / 3); height: 28; radius: 10
+                                                opacity: kcClipMa.enabled ? 1 : 0.4
+                                                color: kcClipMa.containsMouse && kcClipMa.enabled ? root.accent : ccPal.btnOff
+                                                Text {
+                                                    anchors.centerIn: parent; text: I18n.tr("Clipboard")
+                                                    color: kcClipMa.containsMouse && kcClipMa.enabled ? "#FFFFFF" : ccPal.fg
+                                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 11; font.weight: Font.Medium
+                                                }
+                                                MouseArea {
+                                                    id: kcClipMa; anchors.fill: parent; hoverEnabled: true
+                                                    enabled: !!kcDevCard.modelData.canClipboard
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: root.kdeConnectPushClipboard(kcDevCard.modelData.id)
+                                                }
+                                            }
+                                            Rectangle {
+                                                width: Math.floor((parent.width - 12) / 3); height: 28; radius: 10
+                                                opacity: kcRingMa.enabled ? 1 : 0.4
+                                                color: kcRingMa.containsMouse && kcRingMa.enabled ? root.accent : ccPal.btnOff
+                                                Text {
+                                                    anchors.centerIn: parent; text: I18n.tr("Ring")
+                                                    color: kcRingMa.containsMouse && kcRingMa.enabled ? "#FFFFFF" : ccPal.fg
+                                                    font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 11; font.weight: Font.Medium
+                                                }
+                                                MouseArea {
+                                                    id: kcRingMa; anchors.fill: parent; hoverEnabled: true
+                                                    enabled: !!kcDevCard.modelData.canRing
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: root.kdeConnectRing(kcDevCard.modelData.id)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     Column {
                         id: ccCol
                         x: 0; y: 0
@@ -9817,6 +10564,116 @@ Scope {
                         opacity: ui.ccPage === "" ? 1 : 0
                         visible: opacity > 0.01
                         Behavior on opacity { NumberAnimation { duration: PlasmaVisuals.motion(180) ; easing.type: Easing.OutCubic } }
+
+                        // ── Continuity device card (KDE Connect, P1.4): visible ONLY when daemon is active and paired device is reachable ──
+                        Item {
+                            id: ccContinuityCard
+                            readonly property var dev: root.primaryContinuityDevice(root.kdeConnectDevices)
+                            readonly property bool shown: root.kdeConnectAvailable && dev !== null && !ui.ccEdit && (ui.ccCategory === "all" || ui.ccCategory === "connectivity")
+                            visible: shown
+                            width: parent.width
+                            height: shown ? (ccContInner.implicitHeight + 20) : 0
+                            CCTile { visible: ccContinuityCard.shown; anchors.fill: parent; t: ccPal; gx: ccg; radius: 22 }
+                            Column {
+                                id: ccContInner
+                                visible: ccContinuityCard.shown
+                                x: 12; y: 10
+                                width: parent.width - 24
+                                spacing: 8
+                                Item {
+                                    width: parent.width; height: 28
+                                    Rectangle {
+                                        width: 26; height: 26; radius: 13; anchors.verticalCenter: parent.verticalCenter
+                                        color: root.accent
+                                        Glyph { anchors.centerIn: parent; width: 13; height: 13; kind: "phone"; color: "#FFFFFF" }
+                                    }
+                                    Column {
+                                        x: 34; anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width - 96
+                                        spacing: 1
+                                        Text {
+                                            width: parent.width; elide: Text.ElideRight
+                                            text: ccContinuityCard.dev ? String(ccContinuityCard.dev.name || "") : ""
+                                            color: ccPal.fg
+                                            font.family: root.fontForWeight(Font.DemiBold, ccPal.fam); font.pixelSize: 12; font.weight: Font.DemiBold
+                                        }
+                                        Text {
+                                            width: parent.width; elide: Text.ElideRight
+                                            readonly property string batStr: root.continuityBatteryText(ccContinuityCard.dev)
+                                            readonly property string netStr: ccContinuityCard.dev && ccContinuityCard.dev.networkType ? String(ccContinuityCard.dev.networkType) : ""
+                                            text: (batStr && netStr) ? (batStr + "  \u00b7  " + netStr) : (batStr || netStr || I18n.tr("Connected"))
+                                            color: ccPal.fg2
+                                            font.family: root.fontForWeight(Font.Normal, ccPal.fam); font.pixelSize: 11
+                                        }
+                                    }
+                                    Row {
+                                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 4
+                                        Glyph {
+                                            visible: !!(ccContinuityCard.dev && ccContinuityCard.dev.charging)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 11; height: 11; kind: "bolt"; color: "#30D158"
+                                        }
+                                        Glyph {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 12; height: 12; kind: "chevR"; color: ccPal.fg2
+                                        }
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                        onClicked: ui.ccPage = "continuity"
+                                    }
+                                }
+                                Row {
+                                    width: parent.width; spacing: 6
+                                    Rectangle {
+                                        width: Math.floor((parent.width - 12) / 3); height: 24; radius: 8
+                                        opacity: (ccContinuityCard.dev && ccContinuityCard.dev.canShare) ? 1 : 0.4
+                                        color: ccContSendMa.containsMouse && ccContSendMa.enabled ? root.accent : ccPal.btnOff
+                                        Text {
+                                            anchors.centerIn: parent; text: I18n.tr("Send File")
+                                            color: ccContSendMa.containsMouse && ccContSendMa.enabled ? "#FFFFFF" : ccPal.fg
+                                            font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 10; font.weight: Font.Medium
+                                        }
+                                        MouseArea {
+                                            id: ccContSendMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            enabled: !!(ccContinuityCard.dev && ccContinuityCard.dev.canShare)
+                                            onClicked: if (ccContinuityCard.dev) root.kdeConnectSendFile(ccContinuityCard.dev.id, "")
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: Math.floor((parent.width - 12) / 3); height: 24; radius: 8
+                                        opacity: (ccContinuityCard.dev && ccContinuityCard.dev.canClipboard) ? 1 : 0.4
+                                        color: ccContClipMa.containsMouse && ccContClipMa.enabled ? root.accent : ccPal.btnOff
+                                        Text {
+                                            anchors.centerIn: parent; text: I18n.tr("Clipboard")
+                                            color: ccContClipMa.containsMouse && ccContClipMa.enabled ? "#FFFFFF" : ccPal.fg
+                                            font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 10; font.weight: Font.Medium
+                                        }
+                                        MouseArea {
+                                            id: ccContClipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            enabled: !!(ccContinuityCard.dev && ccContinuityCard.dev.canClipboard)
+                                            onClicked: if (ccContinuityCard.dev) root.kdeConnectPushClipboard(ccContinuityCard.dev.id)
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: Math.floor((parent.width - 12) / 3); height: 24; radius: 8
+                                        opacity: (ccContinuityCard.dev && ccContinuityCard.dev.canRing) ? 1 : 0.4
+                                        color: ccContRingMa.containsMouse && ccContRingMa.enabled ? root.accent : ccPal.btnOff
+                                        Text {
+                                            anchors.centerIn: parent; text: I18n.tr("Ring")
+                                            color: ccContRingMa.containsMouse && ccContRingMa.enabled ? "#FFFFFF" : ccPal.fg
+                                            font.family: root.fontForWeight(Font.Medium, ccPal.fam); font.pixelSize: 10; font.weight: Font.Medium
+                                        }
+                                        MouseArea {
+                                            id: ccContRingMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            enabled: !!(ccContinuityCard.dev && ccContinuityCard.dev.canRing)
+                                            onClicked: if (ccContinuityCard.dev) root.kdeConnectRing(ccContinuityCard.dev.id)
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         // ── privacy: a small glass pill (icons + the apps using them), only while something is active ──
                         Item {

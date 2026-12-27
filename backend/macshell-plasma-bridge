@@ -166,6 +166,8 @@ class BridgeApplication:
                                    "notificationsInhibited": False,
                                    "notificationError": "Native notification service unavailable"}
         self.osd_seq = 0
+        self.kdeconnect_available = False
+        self.state["kdeConnectAvailable"] = False
         self.state.update(self.notification_state)
 
     def add_menu_consumer(self, key, connection, closed):
@@ -270,6 +272,32 @@ class BridgeApplication:
                                     dbus_interface="org.kde.osdService", path="/org/kde/osdService")
         self.bus.add_signal_receiver(self.on_osd_text, signal_name="osdText",
                                     dbus_interface="org.kde.osdService", path="/org/kde/osdService")
+
+    def watch_kdeconnect(self) -> None:
+        """Passively track org.kde.kdeconnect bus ownership without ever activating it."""
+        if not self.bus:
+            return
+        self.bus.add_signal_receiver(self.kdeconnect_owner_changed, signal_name="NameOwnerChanged",
+                                    dbus_interface="org.freedesktop.DBus", bus_name="org.freedesktop.DBus",
+                                    arg0="org.kde.kdeconnect")
+        try:
+            owned = bool(self.bus.name_has_owner("org.kde.kdeconnect"))
+        except Exception:
+            owned = False
+        self.kdeconnect_available = owned
+        with self.condition:
+            self.state = {**self.state, "kdeConnectAvailable": owned}
+
+    def kdeconnect_owner_changed(self, name: Any, previous: Any, current: Any) -> None:
+        owned = bool(str(current))
+        if owned == self.kdeconnect_available:
+            return
+        self.kdeconnect_available = owned
+        self.last_snapshot = ""
+        with self.condition:
+            self.state = {**self.state, "kdeConnectAvailable": owned,
+                          "sequence": self.state["sequence"] + 1}
+            self.condition.notify_all()
 
     def _suppress_and_publish_osd(self, signal_name: str, icon: Any, percent: Any, max_percent: Any, text: Any) -> None:
         if self.stopping or self.screen_locked:
@@ -437,6 +465,7 @@ class BridgeApplication:
         snapshot = validate_snapshot(raw)
         snapshot["appMenuRevision"] = self.appmenu.revision
         snapshot["screenLocked"] = self.screen_locked
+        snapshot["kdeConnectAvailable"] = self.kdeconnect_available
         snapshot.update(self.notification_state)
         snapshot["capabilities"] = {**snapshot.get("capabilities", {}), "nativeBlurAvailable": self.native_blur_available}
         self.last_seen = time.monotonic()
@@ -700,6 +729,7 @@ def run_daemon(args: argparse.Namespace) -> int:
         app.watch_lock()
         app.watch_notifications()
         app.watch_osd()
+        app.watch_kdeconnect()
 
 
         class Endpoint(dbus.service.Object):

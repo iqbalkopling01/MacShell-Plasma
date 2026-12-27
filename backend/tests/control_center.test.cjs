@@ -114,6 +114,48 @@ assert.deepEqual(Array.from(rec.runCaptureMode('screen')), [], 'screenLocked mus
 
 assert.ok(source.includes('WlrLayershell.namespace: "macshell-plasma-capture"'), 'Capture HUD LayerShell window must exist');
 assert.ok(source.includes('id: recordingPill'), 'Red Stop + elapsed-time pill must exist in MacBar');
+
+// P1.4: KDE Connect Continuity & Live Activities contracts
+const contCtx = vm.createContext({ I18n: { tr: s => s } });
+vm.runInContext(
+    method('primaryContinuityDevice') + '\n' +
+    method('continuityBatteryText') + '\n' +
+    method('computeLiveActivities'),
+    contCtx
+);
+assert.equal(contCtx.primaryContinuityDevice([]), null, 'absent devices must never fabricate a device');
+const phone = { id: 'dev1', name: 'Pixel 9', battery: 84, charging: true, networkType: '5G', networkStrength: 4, canShare: true, canClipboard: true, canRing: true };
+assert.equal(contCtx.primaryContinuityDevice([phone]).name, 'Pixel 9');
+assert.equal(contCtx.continuityBatteryText(phone), '84% · Charging');
+assert.equal(contCtx.continuityBatteryText({ name: 'Phone', battery: 40, charging: false }), '40%');
+assert.equal(contCtx.continuityBatteryText({ name: 'Phone', battery: null, charging: false }), '');
+
+// Live Activities: idle -> empty; recording + clock timer + transfer -> ordered entries
+assert.deepEqual(Array.from(contCtx.computeLiveActivities(false, '', 0, null, [], '', '')), [], 'Live Activities must be empty when idle');
+const fakeClock = {
+    timer: { state: 'running', total: 300000, left: 150000, label: 'Tea' },
+    timerLeft: () => 150000,
+    fmtDur: () => '02:30'
+};
+const acts = contCtx.computeLiveActivities(
+    true, '0:42', 0, fakeClock,
+    [{ id: 't1', fileName: 'slides.pdf', deviceName: 'Pixel 9', progress: 65 }],
+    '', ''
+);
+assert.equal(acts.length, 3);
+assert.equal(acts[0].kind, 'recording');
+assert.equal(acts[0].badge, '0:42');
+assert.equal(acts[1].kind, 'timer');
+assert.equal(acts[1].badge, '02:30');
+assert.ok(Math.abs(acts[1].progress - 0.5) < 0.01);
+assert.equal(acts[2].kind, 'transfer');
+assert.equal(acts[2].badge, '65%');
+
+assert.ok(source.includes('id: liveActivityPill'), 'Live Activities capsule must exist in MacBar');
+assert.ok(source.includes('id: liveActivityPop'), 'Live Activities popover must exist in MacBar');
+assert.ok(source.includes('id: cContinuity'), 'Continuity CC tile must exist');
+assert.ok(source.includes('id: ccContinuityPage'), 'Continuity CC subpage must exist');
+assert.ok(source.includes('kdeConnectDevices'), 'Battery popover & CC must bind to kdeConnectDevices');
 console.log('Control Center isolated behavior checks passed');
 
 const trayBody = source.match(/readonly property var spectacleTray: \{([\s\S]*?)\n    \}/)[1];

@@ -39,7 +39,16 @@ status snapshot only — update it when a status actually changes.
   Spectacle + JS contracts + Qt 6.12 compile + live nested KWin 6.8.3 verified,
   `0` QML errors, `513` RenderLoop samples `P95 = 16 ms`, `0` > 20 ms;
   main-desktop acceptance NOT TESTED).
-- P1.4–P1.5 (KDE Connect/Live Activities, dynamic wallpaper): TODO.
+- P1.4 KDE Connect Continuity (`integrations/kdeconnect.py`, passive
+  `NameOwnerChanged` zero-polling bridge watcher, Control Center Continuity
+  card/tile/subpage with Send File portal picker / Push Clipboard / Ring,
+  Battery Popover phone battery) & Tahoe Menu Bar Live Activities capsule +
+  popover (Clock timers, P1.3 recording, transfers): IMPLEMENTED
+  (unit/mocked-D-Bus + JS contracts + Qt 6.12 compile + live nested KWin 6.8.3
+  with dynamic mock `org.kde.kdeconnect` verified, `0` QML errors, `438`
+  RenderLoop samples `P95 = 16 ms`, `0` > 20 ms; main-desktop acceptance NOT
+  TESTED).
+- P1.5 (dynamic wallpaper pair & multi-monitor sync): TODO.
 - P2.1–P2.4 (tiling popover, SDDM Qt6 port, widgets, portal helper): TODO.
-- Design score: 76.50/100 after P1.3 nested verification (baseline
+- Design score: 77.50/100 after P1.4 nested verification (baseline
   66/100, `docs/TAHOE_DESIGN_SCORECARD.md`), target ≥80.

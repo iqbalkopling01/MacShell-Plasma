@@ -10,13 +10,13 @@ Baseline scored 2026-12-17 at `1659ef4` (before P0.3 slice), from
 |---|---:|---:|---:|---|
 | Liquid Glass material system | 20 | 4.25 | 17.0 | Real `dual-kawase-v2` refraction live-verified; Clear/Tinted (P0.2); Spotlight + MacBar `subRects` morphing (P0.3) & fractional HiDPI `1.0x–2.0x` (P0.4) nested-verified (`P95 = 16.67 ms`, `0` > 20 ms). Main-desktop 0.3.0 acceptance still open |
 | Dock | 15 | 4.25 | 12.75 | Magnification, grouping, PipeWire previews, smart hide — main-gate PASS. Translucent Tahoe preview cards + rounded capture mask + close (`×`) pill + spring hover landed (P0.3, contract/bytecode verified; main acceptance open) |
-| Menu Bar | 10 | 3.5 | 7.0 | Real DBusMenu app menus; borderless transparent + frosted-on-maximized (P0.2) + active dropdown `subRects` morph (P0.3, nested-verified at `1.25x`). 0.3.0 behavior not main-accepted yet |
+| Menu Bar | 10 | 4.0 | 8.0 | Real DBusMenu app menus; borderless transparent + frosted-on-maximized (P0.2) + active dropdown `subRects` morph (P0.3); red Stop+elapsed recording pill (P1.3), Tahoe Live Activities capsule + zero-FBO `Spring` progress popover (timers, recording, KDE Connect transfers), and Battery Popover phone battery + charging badge (P1.4, nested KWin 6.8.3 verified, `0` QML errors, `438` samples `P95 = 16 ms`, `0` > 20 ms). 0.3.0 behavior not main-accepted yet |
 | Control Center | 15 | 4.25 | 12.75 | Rich tiles, Wi-Fi/BT/Focus/Sound/Display subpages, interactive MPRIS scrub + player switcher, timed Focus presets (`NotificationManager`), Night Shift `2500K–6500K` + Dark Mode, CC Edit Mode Pin-to-Menu-Bar + vertical category dots rail (P1.2), plus Tahoe Floating Capture & Recording HUD (`Meta+Shift+5`, 5 modes, Options, red Stop+elapsed MacBar pill, P1.3 — unit/contract + Qt 6.12 compile + live nested KWin 6.8.3 verified, `0` QML errors, `513` samples `P95 = 16 ms`, `0` > 20 ms). Main-desktop acceptance open |
 | Spotlight & Launchpad | 10 | 4.0 | 8.0 | Single-Super, Baloo-independent `search-local` (folders + PDFs/images/archives), inline Klipper `clipPanel` + retention selector, `Alt+1..4` tabs, always-on calc/conversions (SI+IEC) & Quick Actions + stale-query guard (P1.1, unit/contract + nested KWin 6.8.3 verified, 0 QML errors); pill↔results `subRects` morphing (P0.3). Main-desktop acceptance open |
 | Window chrome, menus, popovers | 10 | 3.5 | 7.0 | GTK traffic lights persistent PASS; zero-FBO damped `Spring` popovers landed across all 7 popovers (P0.3, nested-verified). No tiling popover (P2.1) |
 | Icons, folders, widgets | 10 | 2.5 | 5.0 | Original iconography, desktop widgets exist. Dormant widget types, hardcoded dark glass, no dynamic wallpaper pair (P1.5/P2.3) |
 | Motion, themes, consistency | 10 | 3.5 | 7.0 | Springs, Dark/Light sync, appearance leases. OSD/HUD fixed in P0.1 (unaccepted); SDDM still Qt5Compat (P2.2) |
-| **Total** | **100** |  | **76.50** | Target ≥ 80 (main-desktop acceptance required for full P0/P1 credit) |
+| **Total** | **100** |  | **77.50** | Target ≥ 80 (main-desktop acceptance required for full P0/P1 credit) |
 
 ## Dimensions
 
