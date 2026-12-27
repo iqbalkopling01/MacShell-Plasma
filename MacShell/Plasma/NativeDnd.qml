@@ -7,6 +7,7 @@ Item {
     readonly property bool available: backend.status === Loader.Ready && PlasmaBackend.notificationAvailable
     readonly property bool effective: available && PlasmaBackend.notificationsInhibited
     readonly property bool manual: backend.item ? backend.item.manual : false
+    readonly property real inhibitedUntilMs: (backend.item && manual) ? backend.item.inhibitedUntilMs : 0
     readonly property bool externallyManaged: effective && !manual
     readonly property bool busy: confirm.running
     property string confirmationError: ""
@@ -19,16 +20,25 @@ Item {
     function setManual(value) {
         if (!available || busy) return;
         confirmationError = "";
-        requested = value;
-        backend.item.setManual(value);
-        if (!backend.item.error) confirm.restart();
+        requested = value === true;
+        backend.item.setManual(requested);
+        if (!backend.item.error && effective !== requested) confirm.restart();
+    }
+    function setUntil(epochMs) {
+        if (!available || busy) return;
+        confirmationError = "";
+        var ms = Number(epochMs);
+        requested = isFinite(ms) && ms > Date.now();
+        backend.item.setUntil(epochMs);
+        if (!backend.item.error && effective !== requested) confirm.restart();
     }
     function setForDuration(durationMs) {
         if (!available || busy) return;
         confirmationError = "";
-        requested = true;
+        var ms = Number(durationMs);
+        requested = isFinite(ms) && ms > 0;
         backend.item.setForDuration(durationMs);
-        if (!backend.item.error) confirm.restart();
+        if (!backend.item.error && effective !== requested) confirm.restart();
     }
     function toggle() { setManual(!manual); }
     Loader { id: backend; source: "NativeDndSettings.qml" }

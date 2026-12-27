@@ -454,6 +454,266 @@ staleCtx.spActivate(1);
 assert.equal(executedFresh, true, 'spActivate must execute fresh matching query result');
 assert.equal(staleCtx.pop, '');
 
+// Sprint 3 (P1.2 Step 1): Interactive Now Playing (MPRIS seek/scrub + active player switcher)
+const mprisState = {
+    preferredPlayerKey: '',
+    Mpris: { players: { values: [] } }
+};
+const mprisCtx = vm.createContext(mprisState);
+mprisCtx.root = mprisCtx;
+vm.runInContext(
+    method('mprisPlayerKey') + '\n' +
+    method('mprisPlayerLabel') + '\n' +
+    method('activeMprisPlayers') + '\n' +
+    method('resolveActivePlayer') + '\n' +
+    method('cycleMprisPlayer') + '\n' +
+    method('seekPlayerToFraction'),
+    mprisCtx
+);
+
+const spotify = {
+    dbusName: 'org.mpris.MediaPlayer2.spotify',
+    identity: 'Spotify',
+    desktopEntry: 'spotify',
+    isPlaying: true,
+    lengthSupported: true,
+    positionSupported: true,
+    canSeek: true,
+    length: 200,
+    position: 40,
+    positionChangedCalls: 0,
+    positionChanged() { this.positionChangedCalls++; }
+};
+const browser = {
+    dbusName: 'org.mpris.MediaPlayer2.chromium.instance123',
+    identity: 'Chromium',
+    desktopEntry: 'chromium',
+    isPlaying: false,
+    lengthSupported: true,
+    positionSupported: true,
+    canSeek: true,
+    length: 300,
+    position: 10,
+    positionChangedCalls: 0,
+    positionChanged() { this.positionChangedCalls++; }
+};
+const unseekable = {
+    dbusName: 'org.mpris.MediaPlayer2.radio',
+    identity: 'Internet Radio',
+    isPlaying: true,
+    lengthSupported: false,
+    positionSupported: false,
+    canSeek: false,
+    length: 0,
+    position: 0
+};
+
+mprisCtx.Mpris.players.values = [browser, spotify];
+const activeList = mprisCtx.activeMprisPlayers(mprisCtx.Mpris.players.values);
+assert.equal(activeList.length, 2);
+assert.equal(mprisCtx.resolveActivePlayer(activeList, ''), spotify, 'Default selection prefers playing MPRIS player');
+assert.equal(mprisCtx.mprisPlayerLabel(spotify), 'Spotify');
+assert.equal(mprisCtx.mprisPlayerLabel({ dbusName: 'org.mpris.MediaPlayer2.vlc' }), 'vlc');
+
+// Cycling switches deterministically to the next player and persists preferredPlayerKey
+mprisCtx.player = spotify;
+const cycled1 = mprisCtx.cycleMprisPlayer();
+assert.equal(cycled1, browser, 'Cycling from Spotify must select Chromium');
+assert.equal(mprisCtx.preferredPlayerKey, mprisCtx.mprisPlayerKey(browser));
+assert.equal(mprisCtx.resolveActivePlayer(activeList, mprisCtx.preferredPlayerKey), browser, 'Preferred player sticks even while another player is playing');
+
+// If preferred player disappears, fall back cleanly to playing player
+assert.equal(mprisCtx.resolveActivePlayer([spotify], mprisCtx.preferredPlayerKey), spotify, 'Missing preferred player falls back to available playing player');
+
+// Seeking writes clamped real position (seconds) and never fabricates position for unseekable/zero-length players
+assert.equal(mprisCtx.seekPlayerToFraction(spotify, 0.5), true);
+assert.equal(spotify.position, 100, 'Seek to 0.5 of 200s must set position=100s');
+assert.equal(spotify.positionChangedCalls, 1, 'Seek should request fresh position update from MPRIS player');
+assert.equal(mprisCtx.seekPlayerToFraction(spotify, 1.5), true);
+assert.equal(spotify.position, 200, 'Seek above 1.0 must clamp to track length');
+assert.equal(mprisCtx.seekPlayerToFraction(spotify, -0.2), true);
+assert.equal(spotify.position, 0, 'Seek below 0.0 must clamp to 0');
+assert.equal(mprisCtx.seekPlayerToFraction(unseekable, 0.5), false, 'Unseekable player must refuse seek without mutating position');
+assert.equal(unseekable.position, 0, 'Unseekable player position must never be fabricated');
+assert.equal(mprisCtx.seekPlayerToFraction(null, 0.5), false);
+assert.ok(source.includes('cycleMprisPlayer()'), 'cNowPlaying must expose MPRIS player cycling control');
+assert.ok(source.includes('seekPlayerToFraction('), 'cNowPlaying progress bar must use seekPlayerToFraction for click/drag scrubbing');
+
+// Sprint 3 (P1.2 Step 2): Timed Focus subpage (cFocus chevron + NotificationManager presets)
+const focusCalls = [];
+const focusCtx = vm.createContext({
+    I18n: { tr: s => s },
+    dnd: false,
+    use24h: true,
+    setDndEnabled: on => focusCalls.push(['enabled', on]),
+    setDndUntil: ms => focusCalls.push(['until', ms])
+});
+focusCtx.root = focusCtx;
+vm.runInContext(
+    method('focusPresetTargetDate') + '\n' +
+    method('applyFocusPreset') + '\n' +
+    method('formatFocusUntil'),
+    focusCtx
+);
+
+const afternoon = new Date(2026, 11, 27, 14, 30, 0, 0);
+const oneHour = focusCtx.focusPresetTargetDate('1h', afternoon);
+assert.equal(oneHour.getTime() - afternoon.getTime(), 3600000, '1h preset must add exactly 1 hour');
+
+const eveningSameDay = focusCtx.focusPresetTargetDate('evening', afternoon);
+assert.equal(eveningSameDay.getFullYear(), 2026);
+assert.equal(eveningSameDay.getMonth(), 11);
+assert.equal(eveningSameDay.getDate(), 27);
+assert.equal(eveningSameDay.getHours(), 19);
+assert.equal(eveningSameDay.getMinutes(), 0);
+
+const lateNight = new Date(2026, 11, 27, 20, 15, 0, 0);
+const eveningNextDay = focusCtx.focusPresetTargetDate('evening', lateNight);
+assert.equal(eveningNextDay.getDate(), 28, 'Evening preset after 19:00 must target tomorrow 19:00');
+assert.equal(eveningNextDay.getHours(), 19);
+assert.equal(eveningNextDay.getMinutes(), 0);
+
+const tomorrowFromEvening = focusCtx.focusPresetTargetDate('tomorrow', lateNight);
+assert.equal(tomorrowFromEvening.getDate(), 28, 'Tomorrow morning preset at 20:15 must target next day 07:00');
+assert.equal(tomorrowFromEvening.getHours(), 7);
+assert.equal(tomorrowFromEvening.getMinutes(), 0);
+
+const earlyMorning = new Date(2026, 11, 28, 2, 15, 0, 0);
+const tomorrowFromEarly = focusCtx.focusPresetTargetDate('tomorrow', earlyMorning);
+assert.equal(tomorrowFromEarly.getDate(), 28, 'Tomorrow morning preset at 02:15 must target upcoming 07:00');
+assert.equal(tomorrowFromEarly.getHours(), 7);
+
+focusCtx.applyFocusPreset('1h', afternoon);
+assert.deepEqual(focusCalls[0], ['until', oneHour.getTime()]);
+focusCtx.applyFocusPreset('evening', afternoon);
+assert.deepEqual(focusCalls[1], ['until', eveningSameDay.getTime()]);
+focusCtx.applyFocusPreset('tomorrow', lateNight);
+assert.deepEqual(focusCalls[2], ['until', tomorrowFromEvening.getTime()]);
+focusCtx.applyFocusPreset('dnd', afternoon);
+assert.deepEqual(focusCalls[3], ['enabled', true]);
+
+assert.equal(focusCtx.formatFocusUntil(eveningSameDay.getTime(), afternoon.getTime(), true), 'Until 19:00');
+assert.equal(focusCtx.formatFocusUntil(tomorrowFromEvening.getTime(), lateNight.getTime(), true), 'Until tomorrow 07:00');
+assert.equal(focusCtx.formatFocusUntil(afternoon.getTime() + 40 * 86400000, afternoon.getTime(), true), '', 'Indefinite (>24h) DND should not fabricate a short timed label');
+assert.equal(focusCtx.formatFocusUntil(0, afternoon.getTime(), true), '');
+
+assert.ok(/id:\s*cFocus[\s\S]{0,900}?hasArrow:\s*true/.test(source), 'cFocus tile must expose chevron arrow');
+assert.ok(/id:\s*cFocus[\s\S]{0,1000}?ui\.ccPage\s*=\s*"focus"/.test(source), 'cFocus chevron must open focus subpage');
+assert.ok(source.includes('id: ccFocusPage'), 'Control Center must include ccFocusPage subpage');
+const dndSettingsSrc = fs.readFileSync(require('node:path').join(__dirname, '../../MacShell/Plasma/NativeDndSettings.qml'), 'utf8');
+assert.ok(dndSettingsSrc.includes('function setUntil('), 'NativeDndSettings must expose setUntil() wired to notificationsInhibitedUntil');
+assert.ok(dndSettingsSrc.includes('notificationsInhibitedUntil'), 'NativeDndSettings must write KDE NotificationManager notificationsInhibitedUntil');
+
+// Sprint 3 (P1.2 Step 3): Sound & Display subpages (Night Shift 2500K-6500K + Dark Mode + Sound outputs/inputs/apps)
+const nightCtx = vm.createContext({
+    nightTemp: 4000,
+    nightTempTimer: { restarted: 0, restart() { this.restarted++; } }
+});
+nightCtx.root = nightCtx;
+vm.runInContext(
+    method('clampNightTemp') + '\n' +
+    method('nightTempToFrac') + '\n' +
+    method('fracToNightTemp') + '\n' +
+    method('setNightTemp'),
+    nightCtx
+);
+assert.equal(nightCtx.clampNightTemp(1800), 2500, 'Night Shift slider min must clamp to 2500K');
+assert.equal(nightCtx.clampNightTemp(8000), 6500, 'Night Shift slider max must clamp to 6500K');
+assert.equal(nightCtx.clampNightTemp(3640), 3600, 'Night Shift temperature snaps to 100K increments');
+assert.equal(nightCtx.nightTempToFrac(2500), 0);
+assert.equal(nightCtx.nightTempToFrac(4500), 0.5);
+assert.equal(nightCtx.nightTempToFrac(6500), 1);
+assert.equal(nightCtx.fracToNightTemp(0), 2500);
+assert.equal(nightCtx.fracToNightTemp(0.5), 4500);
+assert.equal(nightCtx.fracToNightTemp(1), 6500);
+nightCtx.setNightTemp(3340);
+assert.equal(nightCtx.nightTemp, 3300);
+assert.equal(nightCtx.nightTempTimer.restarted, 1);
+
+assert.ok(source.includes('id: soundContent'), 'Sound subpage must reuse shared soundContent component (volCol model)');
+assert.ok(source.includes('id: ccSoundPage'), 'Control Center must include ccSoundPage subpage');
+assert.ok(source.includes('id: displayContent'), 'Display subpage must provide displayContent component');
+assert.ok(source.includes('id: ccDisplayPage'), 'Control Center must include ccDisplayPage subpage');
+assert.ok(/id:\s*cSound[\s\S]{0,2400}?ui\.ccPage\s*=\s*"sound"/.test(source), 'cSound must open sound subpage');
+assert.ok(/id:\s*cDisplay[\s\S]{0,2400}?ui\.ccPage\s*=\s*"display"/.test(source), 'cDisplay must open display subpage');
+assert.ok(source.includes('ui.ccPage === "sound"'), 'audioTick timer and cc height must support sound subpage');
+
+// Sprint 3 (P1.2 Step 4): Pin-to-Menu-Bar toggle in CC Edit Mode + vertical category dots rail
+const pinCatCtx = vm.createContext({
+    I18n: { tr: s => s },
+    barWidgets: ['appleMenu', 'volume', 'wifi', 'bluetooth', 'controlCenter', 'clock'],
+    ccControls: ['wifi', 'nowplaying', 'bluetooth', 'airplane', 'focus', 'record', 'nightshift', 'keepawake', 'display', 'sound'],
+    ccPos: [],
+    ccSizes: [],
+    ccMaxRows: 8,
+    ccCellH: 66,
+    ccGap: 6,
+    ccSliderGap: 10,
+    ccBtnSizes: [[1, 1], [2, 1], [2, 2]],
+    ccCatalog: [
+        { id: 'wifi', label: 'Wi-Fi', glyph: 'wifi', w: 2, h: 1, sizes: [[1, 1], [2, 1], [2, 2]] },
+        { id: 'bluetooth', label: 'Bluetooth', glyph: 'bluetooth', w: 2, h: 1, sizes: [[1, 1], [2, 1], [2, 2]] },
+        { id: 'airplane', label: 'Airplane Mode', glyph: 'airplane', w: 1, h: 1, sizes: [[1, 1], [2, 1], [2, 2]] },
+        { id: 'focus', label: 'Do Not Disturb', glyph: 'moon', w: 2, h: 1, sizes: [[1, 1], [2, 1], [2, 2]] },
+        { id: 'nightshift', label: 'Night Shift', glyph: 'nightshift', w: 1, h: 1, sizes: [[1, 1], [2, 1], [2, 2]] },
+        { id: 'keepawake', label: 'Keep Awake', glyph: 'coffee', w: 1, h: 1, sizes: [[1, 1], [2, 1], [2, 2]] },
+        { id: 'gaming', label: 'Game Mode', glyph: 'gamepad', w: 2, h: 1, sizes: [[1, 1], [2, 1], [2, 2]] },
+        { id: 'record', label: 'Screen Recording', glyph: 'record', w: 2, h: 1, sizes: [[1, 1], [2, 1], [2, 2]] },
+        { id: 'nowplaying', label: 'Now Playing', glyph: 'note', w: 2, h: 2, sizes: [[2, 2], [4, 1], [4, 2]] },
+        { id: 'display', label: 'Display', glyph: 'sun', w: 4, h: 1, sizes: [[4, 1]] },
+        { id: 'sound', label: 'Sound', glyph: 'speaker', w: 4, h: 1, sizes: [[4, 1]] }
+    ]
+});
+pinCatCtx.root = pinCatCtx;
+vm.runInContext(
+    method('barWidgetEnabled') + '\n' +
+    method('setBarWidget') + '\n' +
+    method('ccBarWidgetId') + '\n' +
+    method('isCcPinned') + '\n' +
+    method('toggleCcPin') + '\n' +
+    method('ccDef') + '\n' +
+    method('ccLayout') + '\n' +
+    method('ccCategoryIds') + '\n' +
+    method('ccVisibleControls') + '\n' +
+    method('ccPlanForCategory'),
+    pinCatCtx
+);
+
+assert.equal(pinCatCtx.ccBarWidgetId('sound'), 'volume', 'Sound CC tile must map to Menu Bar volume widget');
+assert.equal(pinCatCtx.ccBarWidgetId('wifi'), 'wifi');
+assert.equal(pinCatCtx.ccBarWidgetId('focus'), 'focus');
+assert.equal(pinCatCtx.isCcPinned('sound'), true);
+assert.equal(pinCatCtx.isCcPinned('focus'), false);
+
+pinCatCtx.toggleCcPin('focus');
+assert.equal(pinCatCtx.isCcPinned('focus'), true, 'Toggling pin on Focus must add it to persisted barWidgets');
+assert.ok(pinCatCtx.barWidgets.includes('focus'));
+pinCatCtx.toggleCcPin('sound');
+assert.equal(pinCatCtx.isCcPinned('sound'), false, 'Toggling pin off Sound must remove volume from barWidgets');
+assert.ok(!pinCatCtx.barWidgets.includes('volume'));
+
+// Category filtering: All / Connectivity / Media & Display
+const allIds = pinCatCtx.ccVisibleControls(pinCatCtx.ccControls, 'all');
+assert.equal(allIds.length, pinCatCtx.ccControls.length);
+const connIds = pinCatCtx.ccVisibleControls(pinCatCtx.ccControls, 'connectivity');
+assert.deepEqual(Array.from(connIds), ['wifi', 'bluetooth', 'airplane', 'focus']);
+const mediaIds = pinCatCtx.ccVisibleControls(pinCatCtx.ccControls, 'media');
+assert.deepEqual(Array.from(mediaIds), ['nowplaying', 'record', 'nightshift', 'keepawake', 'display', 'sound']);
+
+const connPlan = pinCatCtx.ccPlanForCategory('connectivity', false);
+assert.equal(connPlan.items.length, 4);
+assert.equal(connPlan.items[0].row, 0, 'Filtered category layout must pack cleanly from row 0 without leading gaps');
+const editPlan = pinCatCtx.ccPlanForCategory('connectivity', true);
+assert.equal(editPlan.items.length, pinCatCtx.ccControls.length, 'Edit Mode must always show full All layout');
+
+assert.ok(source.includes('id: ccRail'), 'Control Center must include vertical category dots side rail (ccRail)');
+assert.ok(source.includes('toggleCcPin('), 'CC Edit Mode must expose Pin-to-Menu-Bar toggle');
+assert.ok(source.includes('k === "pin"'), 'Glyph must draw a clean-room pin icon');
+
+
+
+
+
 
 
 

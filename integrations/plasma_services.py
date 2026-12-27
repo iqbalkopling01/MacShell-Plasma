@@ -811,6 +811,21 @@ def wallpaper_image(value: str, geometry: dict) -> str:
     return str(min(candidates, key=score))
 
 
+def _read_night_temperature() -> int | None:
+    reader = shutil.which("kreadconfig6")
+    if not reader:
+        return None
+    try:
+        raw = run([reader, "--file", "kwinrc", "--group", "NightColor", "--key", "NightTemperature"]).stdout.strip()
+        if raw:
+            val = int(raw)
+            if 1000 <= val <= 6500:
+                return val
+    except (ServiceError, ValueError):
+        pass
+    return None
+
+
 def night_state() -> dict:
     values = bus_call("org.kde.KWin", NIGHT_PATH, "org.freedesktop.DBus.Properties",
                       "GetAll", "s", NIGHT_INTERFACE)
@@ -821,7 +836,18 @@ def night_state() -> dict:
         result[key] = bool(values.get(key, False))
     for key in ("currentTemperature", "targetTemperature", "mode"):
         result[key] = int(values.get(key, 0))
+    configured = _read_night_temperature()
+    if configured is not None:
+        result["nightTemperature"] = configured
+    elif result["running"] and not result["daylight"] and not result["inhibited"] and 1000 <= result["targetTemperature"] <= 6500:
+        result["nightTemperature"] = result["targetTemperature"]
     return result
+
+
+def _require_kde_session(operation: str) -> None:
+    desktops = [part.strip().upper() for part in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") if part.strip()]
+    if "KDE" not in desktops:
+        raise ServiceError(f"Refusing to {operation} outside a KDE Plasma session")
 
 
 def nightlight(args) -> dict:
@@ -835,8 +861,38 @@ def nightlight(args) -> dict:
             raise ServiceError("Night Light preview requires --temperature")
         qdbus("org.kde.KWin", NIGHT_PATH, NIGHT_INTERFACE + ".preview", args.temperature)
         return {**state, "preview": True, "previewSeconds": 15, "temperature": args.temperature}
-    enabled = not state["enabled"] if args.mode == "toggle" else args.mode == "on"
+    _require_kde_session("modify kwinrc Night Light settings")
     command = executable("kwriteconfig6")
+    if args.mode == "temperature":
+        if args.temperature is None:
+            raise ServiceError("Night Light temperature requires --temperature")
+        run([command, "--file", "kwinrc", "--group", "NightColor", "--key",
+             "NightTemperature", str(args.temperature)])
+        qdbus("org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure")
+        observed = night_state()
+        active_night = bool(
+            observed.get("enabled")
+            and observed.get("running")
+            and not observed.get("daylight")
+            and not observed.get("inhibited")
+        )
+        if active_night:
+            for _ in range(10):
+                if observed.get("targetTemperature") == args.temperature:
+                    break
+                time.sleep(0.1)
+                observed = night_state()
+                active_night = bool(
+                    observed.get("enabled")
+                    and observed.get("running")
+                    and not observed.get("daylight")
+                    and not observed.get("inhibited")
+                )
+                if not active_night:
+                    break
+        return {**observed, "requestedTemperature": args.temperature,
+                "pending": active_night and observed.get("targetTemperature") != args.temperature}
+    enabled = not state["enabled"] if args.mode == "toggle" else args.mode == "on"
     # Mode and the user's schedule/location stay untouched across all Plasma 6
     # versions. enabled and running intentionally remain different properties.
     if args.temperature is not None:
@@ -1461,7 +1517,7 @@ def parser() -> argparse.ArgumentParser:
     wall.add_argument("--fill-mode", choices=("stretch", "fit", "crop", "pad"))
     wall.set_defaults(handler=wallpaper)
     night = sub.add_parser("nightlight")
-    night.add_argument("mode", choices=("state", "on", "off", "toggle", "preview"))
+    night.add_argument("mode", choices=("state", "on", "off", "toggle", "preview", "temperature"))
     night.add_argument("--temperature", type=temperature)
     night.set_defaults(handler=nightlight)
     keys = sub.add_parser("keyboard")

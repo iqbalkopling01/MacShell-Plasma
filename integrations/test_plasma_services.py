@@ -4,6 +4,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -99,7 +100,7 @@ class ServicesTest(unittest.TestCase):
 
     def test_nightlight_toggle_never_overwrites_schedule(self):
         state = {"ok": True, "available": True, "enabled": True, "running": False}
-        with patch.object(svc, "night_state", return_value=state), patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run") as command, patch.object(svc, "qdbus"), patch.object(svc.time, "sleep"):
+        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "KDE"}), patch.object(svc, "night_state", return_value=state), patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run") as command, patch.object(svc, "qdbus"), patch.object(svc.time, "sleep"):
             result = svc.nightlight(self.args("nightlight", "toggle"))
         self.assertFalse(result["requestedEnabled"])
         self.assertTrue(result["enabled"])
@@ -110,12 +111,45 @@ class ServicesTest(unittest.TestCase):
     def test_nightlight_waits_for_actual_reconfigured_state(self):
         before = {"ok": True, "available": True, "enabled": True, "running": True}
         after = {"ok": True, "available": True, "enabled": False, "running": False}
-        with patch.object(svc, "night_state", side_effect=[before, before, after]) as state, patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run"), patch.object(svc, "qdbus"), patch.object(svc.time, "sleep") as pause:
+        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "KDE"}), patch.object(svc, "night_state", side_effect=[before, before, after]) as state, patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run"), patch.object(svc, "qdbus"), patch.object(svc.time, "sleep") as pause:
             result = svc.nightlight(self.args("nightlight", "off"))
         self.assertEqual(state.call_count, 3)
         pause.assert_called_once_with(0.1)
         self.assertFalse(result["enabled"])
         self.assertFalse(result["pending"])
+
+    def test_nightlight_temperature_updates_only_night_temperature_in_kde(self):
+        before = {"ok": True, "available": True, "enabled": False, "running": False, "daylight": True, "inhibited": False, "targetTemperature": 6500, "nightTemperature": 4500}
+        after = {"ok": True, "available": True, "enabled": False, "running": False, "daylight": True, "inhibited": False, "targetTemperature": 6500, "nightTemperature": 3200}
+        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "KDE"}), patch.object(svc, "night_state", side_effect=[before, after]), patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run") as command, patch.object(svc, "qdbus") as bus, patch.object(svc.time, "sleep"):
+            result = svc.nightlight(self.args("nightlight", "temperature", "--temperature", "3200"))
+        self.assertEqual(result["requestedTemperature"], 3200)
+        self.assertEqual(result["nightTemperature"], 3200)
+        self.assertFalse(result["pending"], "Disabled Night Light should not hang waiting for daytime targetTemperature=6500 to change")
+        self.assertEqual(len(command.call_args_list), 1)
+        self.assertEqual(command.call_args.args[0][-2:], ["NightTemperature", "3200"])
+        bus.assert_called_once_with("org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure")
+
+    def test_nightlight_temperature_daytime_does_not_poll_or_claim_pending(self):
+        daytime = {"ok": True, "available": True, "enabled": True, "running": True, "daylight": True, "inhibited": False, "targetTemperature": 6500, "nightTemperature": 3400}
+        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "KDE"}), patch.object(svc, "night_state", side_effect=[daytime, daytime]) as state_fn, patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run"), patch.object(svc, "qdbus"), patch.object(svc.time, "sleep") as pause:
+            result = svc.nightlight(self.args("nightlight", "temperature", "--temperature", "3400"))
+        self.assertEqual(state_fn.call_count, 2, "Daytime temperature update must not loop-poll 10x")
+        pause.assert_not_called()
+        self.assertFalse(result["pending"])
+        # Also verify night_state does not fall back to daytime 6500K when kreadconfig6 has no entry
+        raw_props = {"available": True, "enabled": True, "running": True, "daylight": True, "inhibited": False, "targetTemperature": 6500, "currentTemperature": 6500, "mode": 0}
+        with patch.object(svc, "bus_call", return_value=raw_props), patch.object(svc, "_read_night_temperature", return_value=None):
+            st = svc.night_state()
+        self.assertNotIn("nightTemperature", st, "Daytime targetTemperature=6500 must not be reported as nightTemperature")
+
+    def test_nightlight_refuses_kwinrc_mutation_outside_kde(self):
+        state = {"ok": True, "available": True, "enabled": True, "running": True, "targetTemperature": 4500}
+        for desktop in ("niri", "Hyprland", ""):
+            with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": desktop}, clear=False), patch.object(svc, "night_state", return_value=state), patch.object(svc, "run") as command:
+                with self.assertRaisesRegex(svc.ServiceError, "KDE"):
+                    svc.nightlight(self.args("nightlight", "temperature", "--temperature", "3400"))
+            command.assert_not_called()
 
     def test_lock_rejects_passwordless_screensaver_before_dispatch(self):
         with patch.object(svc, "lock_password_required", return_value=False), patch.object(svc, "qdbus") as bus:
