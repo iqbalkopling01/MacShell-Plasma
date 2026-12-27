@@ -764,20 +764,38 @@ def plasma_script(script: str) -> str:
                  "org.kde.PlasmaShell.evaluateScript", script)
 
 
+def _wallpaper_lease_path() -> Path:
+    state_root = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
+    return state_root / "macshell-plasma" / "wallpaper-lease.json"
+
+
+def _write_private_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.parent / f".{path.name}.{uuid.uuid4().hex}.tmp"
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(json.dumps(payload, indent=2) + "\n")
+        tmp.replace(path)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def _wallpaper_entry_key(entry: dict) -> str:
+    mon = str(entry.get("monitor") or "").strip()
+    if mon:
+        return mon
+    return f"screen:{int(entry.get('screen', 0))}"
+
+
 def wallpaper_script(monitors: list[str], image: str | None = None,
                      fill_mode: str | None = None) -> str:
     # JSON is also a JavaScript string literal. as_uri() escapes quotes, '#',
     # newlines and other filename characters before the value reaches Plasma.
     targets = json.dumps(monitors, ensure_ascii=True)
-    mutation = ""
-    if image is not None:
-        mutation = ('d.wallpaperPlugin = "org.kde.image"; '
-                    'd.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; '
-                    'd.writeConfig("Image", ' + json.dumps(image) + '); ')
-        if fill_mode is not None:
-            modes = {"stretch": 0, "fit": 1, "crop": 2, "pad": 6}
-            mutation += f'd.writeConfig("FillMode", {modes[fill_mode]}); '
-    return """(function () {
+    if image is None:
+        return """(function () {
         var names = %s;
         var result = [];
         var count = names.length || screenCount;
@@ -787,24 +805,225 @@ def wallpaper_script(monitors: list[str], image: str | None = None,
             if (screen < 0) continue;
             var d = desktopForScreen(screen);
             if (!d) continue;
-            %s
             d.currentConfigGroup = ["Wallpaper", d.wallpaperPlugin, "General"];
             var g = screenGeometry(screen);
+            var fm = parseInt(d.readConfig("FillMode", "2"), 10);
             result.push({monitor: name, screen: screen, plugin: d.wallpaperPlugin,
                          url: String(d.readConfig("Image", "")),
+                         fillMode: isNaN(fm) ? 2 : fm,
                          geometry: {x: g.x, y: g.y, width: g.width, height: g.height}});
         }
         print(JSON.stringify(result));
-    })();""" % (targets, mutation)
+    })();""" % (targets,)
+    fill_stmt = ""
+    if fill_mode is not None:
+        modes = {"stretch": 0, "fit": 1, "crop": 2, "pad": 6}
+        fill_stmt = f'item.d.writeConfig("FillMode", {modes[fill_mode]}); '
+    return """(function () {
+        var names = %s;
+        var targets = [];
+        var count = names.length || screenCount;
+        for (var i = 0; i < count; ++i) {
+            var name = names.length ? names[i] : "";
+            var screen = names.length ? screenForConnector(name) : i;
+            if (screen < 0) {
+                if (names.length) { print(JSON.stringify({error: "Missing monitor " + name})); return; }
+                continue;
+            }
+            var d = desktopForScreen(screen);
+            if (!d) {
+                if (names.length) { print(JSON.stringify({error: "Missing desktop for " + name})); return; }
+                continue;
+            }
+            targets.push({monitor: name, screen: screen, d: d});
+        }
+        var before = [];
+        for (var j = 0; j < targets.length; ++j) {
+            var t = targets[j];
+            t.d.currentConfigGroup = ["Wallpaper", t.d.wallpaperPlugin, "General"];
+            var gb = screenGeometry(t.screen);
+            var fmb = parseInt(t.d.readConfig("FillMode", "2"), 10);
+            before.push({monitor: t.monitor, screen: t.screen, plugin: t.d.wallpaperPlugin,
+                         url: String(t.d.readConfig("Image", "")),
+                         fillMode: isNaN(fmb) ? 2 : fmb,
+                         geometry: {x: gb.x, y: gb.y, width: gb.width, height: gb.height}});
+        }
+        var entries = [];
+        for (var k = 0; k < targets.length; ++k) {
+            var item = targets[k];
+            item.d.wallpaperPlugin = "org.kde.image";
+            item.d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+            item.d.writeConfig("Image", %s);
+            %s
+            var g = screenGeometry(item.screen);
+            var fma = parseInt(item.d.readConfig("FillMode", "2"), 10);
+            entries.push({monitor: item.monitor, screen: item.screen, plugin: item.d.wallpaperPlugin,
+                          url: String(item.d.readConfig("Image", "")),
+                          fillMode: isNaN(fma) ? 2 : fma,
+                          geometry: {x: g.x, y: g.y, width: g.width, height: g.height}});
+        }
+        print(JSON.stringify({before: before, entries: entries}));
+    })();""" % (targets, json.dumps(image), fill_stmt)
+
+
+def wallpaper_restore_script(restores: list[dict]) -> str:
+    payload = json.dumps(restores, ensure_ascii=True)
+    return """(function () {
+        var plan = %s;
+        var targets = [];
+        for (var i = 0; i < plan.length; ++i) {
+            var item = plan[i];
+            var screen = item.monitor ? screenForConnector(item.monitor) : item.screen;
+            if (screen < 0) continue;
+            var d = desktopForScreen(screen);
+            if (!d) continue;
+            targets.push({item: item, d: d});
+        }
+        var restored = [];
+        for (var j = 0; j < targets.length; ++j) {
+            var t = targets[j];
+            var plugin = String(t.item.plugin || "org.kde.image");
+            t.d.wallpaperPlugin = plugin;
+            if (plugin === "org.kde.image") {
+                t.d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+                t.d.writeConfig("Image", String(t.item.url || ""));
+                if (t.item.fillMode !== undefined && t.item.fillMode !== null) {
+                    t.d.writeConfig("FillMode", parseInt(t.item.fillMode, 10));
+                }
+            }
+            restored.push(t.item.key);
+        }
+        print(JSON.stringify({restored: restored}));
+    })();""" % (payload,)
+
+
+def _is_kde_desktop() -> bool:
+    desktops = [part.strip().upper() for part in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") if part.strip()]
+    return "KDE" in desktops
+
+
+def _restore_wallpaper_lease() -> dict:
+    if not _is_kde_desktop():
+        return {"ok": True, "action": "wallpaper", "restored": False}
+    lease_path = _wallpaper_lease_path()
+    if not lease_path.is_file():
+        return {"ok": True, "action": "wallpaper", "restored": False, "restoredMonitors": []}
+    try:
+        lease = json.loads(lease_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        lease_path.unlink(missing_ok=True)
+        return {"ok": True, "action": "wallpaper", "restored": False, "restoredMonitors": []}
+    original = lease.get("original") if isinstance(lease, dict) else None
+    applied = lease.get("applied") if isinstance(lease, dict) else None
+    if not isinstance(original, dict) or not isinstance(applied, dict):
+        lease_path.unlink(missing_ok=True)
+        return {"ok": True, "action": "wallpaper", "restored": False, "restoredMonitors": []}
+
+    named_monitors = [k for k in original.keys() if not k.startswith("screen:")]
+    has_indexed = any(k.startswith("screen:") for k in original.keys())
+    live_by_key: dict[str, dict] = {}
+    query_batches: list[list[str]] = []
+    if has_indexed or not named_monitors:
+        query_batches.append([])
+    if named_monitors:
+        query_batches.append(named_monitors)
+    for batch in query_batches:
+        live_raw = plasma_script(wallpaper_script(batch))
+        try:
+            batch_entries = json.loads(live_raw)
+            if not isinstance(batch_entries, list):
+                raise ValueError()
+        except (ValueError, TypeError) as error:
+            raise ServiceError("Plasma did not return live wallpaper state for restore") from error
+        for entry in batch_entries:
+            live_by_key[_wallpaper_entry_key(entry)] = entry
+    live_entries = list(live_by_key.values())
+
+    plan = []
+    for entry in live_entries:
+        key = _wallpaper_entry_key(entry)
+        if key not in original or key not in applied:
+            continue
+        cur_plugin = str(entry.get("plugin") or "")
+        cur_url = str(entry.get("url") or "")
+        app = applied[key]
+        # Compare-and-swap: only restore monitors still owned by MacShell.
+        if cur_plugin == str(app.get("plugin") or "") and cur_url == str(app.get("url") or ""):
+            orig = original[key]
+            plan.append({
+                "key": key,
+                "monitor": str(orig.get("monitor") or ""),
+                "screen": int(orig.get("screen", 0)),
+                "plugin": str(orig.get("plugin") or "org.kde.image"),
+                "url": str(orig.get("url") or ""),
+                "fillMode": orig.get("fillMode"),
+            })
+    restored_keys: list[str] = []
+    if plan:
+        resp_raw = plasma_script(wallpaper_restore_script(plan))
+        try:
+            parsed = json.loads(resp_raw)
+            restored_keys = list(parsed.get("restored", [])) if isinstance(parsed, dict) else []
+        except (ValueError, TypeError):
+            restored_keys = [item["key"] for item in plan]
+    lease_path.unlink(missing_ok=True)
+    return {"ok": True, "action": "wallpaper", "restored": bool(restored_keys), "restoredMonitors": restored_keys}
+
+
+def _update_wallpaper_lease(before_entries: list[dict], after_entries: list[dict]) -> None:
+    lease_path = _wallpaper_lease_path()
+    existing = {}
+    if lease_path.is_file():
+        try:
+            loaded = json.loads(lease_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                existing = loaded
+        except (OSError, ValueError):
+            existing = {}
+    orig_map = dict(existing.get("original", {})) if isinstance(existing.get("original"), dict) else {}
+    prev_applied = dict(existing.get("applied", {})) if isinstance(existing.get("applied"), dict) else {}
+    next_applied = dict(prev_applied)
+
+    for entry in before_entries:
+        key = _wallpaper_entry_key(entry)
+        prev = prev_applied.get(key)
+        # Preserve original pre-MacShell baseline unless the user externally changed it.
+        if key not in orig_map or (
+            isinstance(prev, dict)
+            and (str(entry.get("plugin") or "") != str(prev.get("plugin") or "")
+                 or str(entry.get("url") or "") != str(prev.get("url") or ""))
+        ):
+            orig_map[key] = {
+                "monitor": str(entry.get("monitor") or ""),
+                "screen": int(entry.get("screen", 0)),
+                "plugin": str(entry.get("plugin") or "org.kde.image"),
+                "url": str(entry.get("url") or ""),
+                "fillMode": entry.get("fillMode"),
+            }
+    for entry in after_entries:
+        key = _wallpaper_entry_key(entry)
+        next_applied[key] = {
+            "monitor": str(entry.get("monitor") or ""),
+            "screen": int(entry.get("screen", 0)),
+            "plugin": str(entry.get("plugin") or "org.kde.image"),
+            "url": str(entry.get("url") or ""),
+            "fillMode": entry.get("fillMode"),
+        }
+    _write_private_json(lease_path, {"version": 1, "original": orig_map, "applied": next_applied})
 
 
 def wallpaper(args) -> dict:
+    if getattr(args, "restore", False):
+        if args.query or args.path:
+            raise ServiceError("wallpaper --restore cannot be combined with --query or an image path")
+        return _restore_wallpaper_lease()
     if args.query and args.path:
         raise ServiceError("wallpaper --query does not accept an image path")
     if not args.query and not args.path:
         raise ServiceError("Provide an image path or use wallpaper --query")
     image = None
     if not args.query:
+        _require_kde_session("modify Plasma wallpaper")
         path = Path(args.path).expanduser().resolve(strict=True)
         if not path.is_file():
             raise ServiceError("Wallpaper must be an image file")
@@ -813,11 +1032,23 @@ def wallpaper(args) -> dict:
         image = path.as_uri()
     output = plasma_script(wallpaper_script(args.monitor, image, args.fill_mode))
     try:
-        entries = json.loads(output)
+        raw_parsed = json.loads(output)
+        if isinstance(raw_parsed, dict):
+            if raw_parsed.get("error"):
+                raise ServiceError(str(raw_parsed["error"]))
+            entries = raw_parsed.get("entries")
+            before_entries = raw_parsed.get("before", [])
+        else:
+            entries = raw_parsed
+            before_entries = []
         if not isinstance(entries, list):
             raise ValueError()
+    except ServiceError:
+        raise
     except (ValueError, TypeError) as error:
         raise ServiceError("Plasma did not return a wallpaper list") from error
+    if not args.query and entries and isinstance(before_entries, list):
+        _update_wallpaper_lease(before_entries, entries)
     mapping = {}
     for entry in entries:
         parsed = urlparse(entry.get("url", ""))
@@ -1559,9 +1790,10 @@ def parser() -> argparse.ArgumentParser:
     radio_parser.add_argument("kind", choices=("wifi", "bluetooth"))
     radio_parser.add_argument("mode", choices=("on", "off"))
     radio_parser.set_defaults(handler=radio)
-    wall = sub.add_parser("wallpaper", help="Set/query Plasma image wallpaper in the current activity")
+    wall = sub.add_parser("wallpaper", help="Set/query/restore Plasma image wallpaper atomically across monitors")
     wall.add_argument("path", nargs="?")
     wall.add_argument("--query", action="store_true")
+    wall.add_argument("--restore", action="store_true")
     wall.add_argument("--monitor", action="append", default=[])
     wall.add_argument("--fill-mode", choices=("stretch", "fit", "crop", "pad"))
     wall.set_defaults(handler=wallpaper)

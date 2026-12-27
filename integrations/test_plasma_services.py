@@ -59,6 +59,86 @@ class ServicesTest(unittest.TestCase):
             response = svc.wallpaper(self.args("wallpaper", "--query", "--monitor", "DP-1"))
         self.assertEqual(response["map"], {"DP-1": "/tmp/a b#c.png"})
 
+    def test_wallpaper_refuses_mutation_outside_kde_and_restore_is_noop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pic = Path(tmp) / "day.svg"
+            pic.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+            env = {"XDG_CURRENT_DESKTOP": "niri", "XDG_STATE_HOME": tmp}
+            with patch.dict(os.environ, env, clear=False), patch.object(svc, "plasma_script") as send:
+                with self.assertRaisesRegex(svc.ServiceError, "KDE"):
+                    svc.wallpaper(self.args("wallpaper", str(pic)))
+                send.assert_not_called()
+                restored = svc.wallpaper(self.args("wallpaper", "--restore"))
+                self.assertEqual(restored, {"ok": True, "action": "wallpaper", "restored": False})
+                send.assert_not_called()
+
+    def test_wallpaper_multimonitor_atomic_switch_and_cas_restore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            day = base / "tahoe-day.svg"
+            night = base / "tahoe-night.svg"
+            day.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+            night.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+            env = {"XDG_CURRENT_DESKTOP": "KDE", "XDG_STATE_HOME": str(base / "state")}
+
+            # Initial multi-monitor state before MacShell mutates (matches real wallpaper_script([]) screen:0/screen:1 output)
+            orig_entries = [
+                {"monitor": "", "screen": 0, "plugin": "org.kde.image", "url": "file:///usr/share/wallpapers/orig0.png", "fillMode": 2, "geometry": {"x": 0, "width": 1920, "height": 1080}},
+                {"monitor": "", "screen": 1, "plugin": "org.kde.color", "url": "", "fillMode": 2, "geometry": {"x": 1920, "width": 2560, "height": 1440}},
+            ]
+            day_entries = [{**e, "plugin": "org.kde.image", "url": day.as_uri()} for e in orig_entries]
+            night_entries = [{**e, "plugin": "org.kde.image", "url": night.as_uri()} for e in orig_entries]
+
+            with patch.dict(os.environ, env, clear=False):
+                # 1. First switch to Day across both monitors in ONE atomic evaluateScript call
+                with patch.object(svc, "plasma_script", side_effect=[json.dumps({"before": orig_entries, "entries": day_entries})]) as send:
+                    res_day = svc.wallpaper(self.args("wallpaper", str(day)))
+                self.assertEqual(send.call_count, 1)
+                self.assertIn("var targets = [];", send.call_args.args[0])
+                self.assertEqual(len(res_day["wallpapers"]), 2)
+                lease_path = base / "state" / "macshell-plasma" / "wallpaper-lease.json"
+                self.assertTrue(lease_path.is_file())
+                lease1 = json.loads(lease_path.read_text())
+                self.assertEqual(lease1["original"]["screen:0"]["url"], "file:///usr/share/wallpapers/orig0.png")
+                self.assertEqual(lease1["original"]["screen:1"]["plugin"], "org.kde.color")
+                self.assertEqual(lease1["applied"]["screen:0"]["url"], day.as_uri())
+
+                # 2. Switch Day -> Night: original baseline preserved, applied updated
+                with patch.object(svc, "plasma_script", side_effect=[json.dumps({"before": day_entries, "entries": night_entries})]):
+                    res_night = svc.wallpaper(self.args("wallpaper", str(night)))
+                self.assertEqual(len(res_night["wallpapers"]), 2)
+                lease2 = json.loads(lease_path.read_text())
+                self.assertEqual(lease2["original"]["screen:0"]["url"], "file:///usr/share/wallpapers/orig0.png")
+                self.assertEqual(lease2["applied"]["screen:0"]["url"], night.as_uri())
+
+                # 3. CAS restore: user changed screen:1 manually, screen:0 still owned by MacShell
+                live_before_restore = [
+                    {**night_entries[0]},
+                    {**night_entries[1], "url": "file:///home/user/custom.jpg"},
+                ]
+                with patch.object(svc, "plasma_script", side_effect=[json.dumps(live_before_restore), json.dumps({"restored": ["screen:0"]})]) as restore_call:
+                    restored = svc.wallpaper(self.args("wallpaper", "--restore"))
+                self.assertTrue(restored["restored"])
+                self.assertEqual(restored["restoredMonitors"], ["screen:0"])
+                self.assertIn('if (plugin === "org.kde.image")', restore_call.call_args_list[1].args[0])
+                self.assertNotIn("file:///home/user/custom.jpg", restore_call.call_args_list[1].args[0])
+                self.assertFalse(lease_path.exists())
+
+    def test_tahoe_day_night_svg_assets_exist_and_are_clean_room(self):
+        import xml.etree.ElementTree as ET
+        wp_dir = Path(__file__).resolve().parent.parent / "MacShell" / "assets" / "wallpapers"
+        for name in ("tahoe-day.svg", "tahoe-night.svg"):
+            svg_path = wp_dir / name
+            self.assertTrue(svg_path.is_file(), f"Missing {svg_path}")
+            raw = svg_path.read_text(encoding="utf-8")
+            root = ET.fromstring(raw)
+            self.assertTrue(root.tag.endswith("svg"))
+            self.assertNotIn("data:image", raw.lower())
+            self.assertNotIn("apple", raw.lower())
+            stripped = raw.lower().replace("http://www.w3.org/2000/svg", "")
+            self.assertNotIn("http://", stripped)
+            self.assertNotIn("https://", stripped)
+
     def test_native_notification_history_uses_support_applet(self):
         with patch.object(svc, "qdbus", side_effect=['[508]', '']) as call:
             result = svc.notifications(self.args("notifications"))

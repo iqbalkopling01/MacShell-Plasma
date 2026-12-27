@@ -155,6 +155,23 @@ Scope {
                 activities: root.liveActivities
             });
         }
+        function wallpaperState(): string {
+            return JSON.stringify({
+                appearance: root.wallpaperAppearance,
+                darkMode: root.darkMode,
+                pairLight: root.wpPairLight,
+                pairDark: root.wpPairDark,
+                hasPair: root.wpHasPair,
+                appliedPair: root.wpAppliedPair,
+                wallpaperPath: root.wallpaperPath
+            });
+        }
+        function wallpaperTestMode(mode: string): void {
+            if (["auto", "light", "dark", "dynamic"].indexOf(mode) >= 0) {
+                root.wallpaperAppearance = mode;
+                root.wpApplyAppearance();
+            }
+        }
         function layout(scale: real, font: string): void {
             root.validationScale = Math.max(0.75, Math.min(1.25, scale));
             root.validationFontFamily = ["", "Noto Sans", "DejaVu Sans"].indexOf(font) >= 0 ? font : "";
@@ -394,7 +411,7 @@ Scope {
         "showSeconds", "showBatteryPercent", "showTray", "showSearch",
         "spotlightEnabled", "reduceMotion", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "terminal", "launcher",
         "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "clipRetention", "emojiRecent", "screenshotDir", "screenshotDesktop", "screenshotSave", "screenshotClipboard", "screenshotNotify", "captureTimerSec", "captureShowPointer", "nightTemp", "ccControls", "ccPos", "ccSizes", "ccMigRec", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
-        "lockClockStyle", "switcherStyle", "lockClockFont", "lockClockWeight", "lockClockMaterial", "lockClockIntensity", "lockClockTint", "lockClockDate", "autoContrast", "wallpaperAppearance", "wpPairLight", "wpPairDark",
+        "lockClockStyle", "switcherStyle", "lockClockFont", "lockClockWeight", "lockClockMaterial", "lockClockIntensity", "lockClockTint", "lockClockDate", "autoContrast", "wallpaperAppearance", "wpPairLight", "wpPairDark", "wpPairExplicit",
         "nightOn", "keepAwake",
         "kbRepeatRate", "kbRepeatDelay", "mouseSens", "mouseNatural", "tpNatural", "tpTap", "tpDwt", "tpScroll"]
     // Optional bar widgets; tray and Spotlight use their existing showTray/showSearch settings.
@@ -3910,7 +3927,7 @@ Scope {
         clipState = "native";
         clipError = "";
     }
-    onSettingsReadyChanged: { clipStart(); emojiEnsure(); }
+    onSettingsReadyChanged: { clipStart(); emojiEnsure(); ensureDefaultWallpaperPair(); }
     onClipHistoryChanged: clipStart()
 
     function clipRetentionLabel(mode) {
@@ -5294,21 +5311,42 @@ Scope {
     }
     function wpIsVideo(p) { return /[.](mp4|webm|mkv|mov|m4v)$/i.test(p || ""); }
     // ── light / dark wallpaper pairs (macOS "Automatic / Light / Dark / Dynamic") ──
+    readonly property string defaultWpPairLight: decodeURIComponent(String(Qt.resolvedUrl("assets/wallpapers/tahoe-day.svg")).replace(/^file:\/\//, ""))
+    readonly property string defaultWpPairDark: decodeURIComponent(String(Qt.resolvedUrl("assets/wallpapers/tahoe-night.svg")).replace(/^file:\/\//, ""))
     property string wallpaperAppearance: "auto"     // auto (follows Dark Mode) | light | dark | dynamic (time of day)
     property string wpPairLight: ""
     property string wpPairDark: ""
+    property bool wpPairExplicit: false
+    property string wpPendingPath: ""
     readonly property bool wpHasPair: wpPairLight !== "" && wpPairDark !== ""
-    // "<name>-Light.ext" ↔ "<name>-Dark.ext" in the same folder (from the folder scan)
+    function resolveWallpaperPairDefaults(curLight, curDark, defLight, defDark, userExplicit) {
+        var l = String(curLight || "").trim(), d = String(curDark || "").trim();
+        if (userExplicit || l !== "" || d !== "") return { light: l, dark: d, populated: false };
+        return { light: String(defLight || ""), dark: String(defDark || ""), populated: true };
+    }
+    function ensureDefaultWallpaperPair() {
+        var resolved = resolveWallpaperPairDefaults(wpPairLight, wpPairDark, defaultWpPairLight, defaultWpPairDark, wpPairExplicit);
+        if (resolved.populated && resolved.light !== "" && resolved.dark !== "") {
+            wpPairLight = resolved.light;
+            wpPairDark = resolved.dark;
+            if (typeof settingsReady !== "undefined" && settingsReady && typeof saveTimer !== "undefined") saveTimer.restart();
+            wpApplyAppearance();
+        }
+    }
+    // "<name>-Light.ext" ↔ "<name>-Dark.ext" or "<name>-day.ext" ↔ "<name>-night.ext" in the same folder
     function wpPairOf(path) {
-        var m = /^(.*[-_ ])(light|dark)(\.[a-z0-9]+)$/i.exec(path || "");
+        var m = /^(.*[-_ ])(light|dark|day|night)(\.[a-z0-9]+)$/i.exec(path || "");
         if (!m) return null;
-        var other = m[2].toLowerCase() === "light" ? "Dark" : "Light", list = root.wpDirList, cand = null;
+        var tok = m[2].toLowerCase();
+        var isLight = (tok === "light" || tok === "day");
+        var other = tok === "light" ? "dark" : (tok === "dark" ? "light" : (tok === "day" ? "night" : "day"));
+        var list = root.wpDirList, cand = null;
         for (var i = 0; i < list.length; i++) {
-            var mm = /^(.*[-_ ])(light|dark)(\.[a-z0-9]+)$/i.exec(list[i]);
-            if (mm && mm[1] === m[1] && mm[2].toLowerCase() === other.toLowerCase()) { cand = list[i]; break; }
+            var mm = /^(.*[-_ ])(light|dark|day|night)(\.[a-z0-9]+)$/i.exec(list[i]);
+            if (mm && mm[1] === m[1] && mm[2].toLowerCase() === other) { cand = list[i]; break; }
         }
         if (!cand) return null;
-        return m[2].toLowerCase() === "light" ? { light: path, dark: cand } : { light: cand, dark: path };
+        return isLight ? { light: path, dark: cand } : { light: cand, dark: path };
     }
     function hhmmToMin(t) { var m = /T(\d+):(\d+)/.exec(t || ""); return m ? parseInt(m[1]) * 60 + parseInt(m[2]) : -1; }
     property string wpAppliedPair: ""
@@ -5326,7 +5364,12 @@ Scope {
         root.wallpaperVideo = "";
         root.wallpaperPath = p;
         try { if (root.hub && root.hub.dock) root.hub.dock.wallpaperPath = p; } catch (e) {}
-        if (p === root.wpAppliedPair) return;                         // already on screen
+        if (p === root.wpAppliedPair && !wpApplyProc.running) return;
+        if (wpApplyProc.running) {
+            root.wpPendingPath = p;
+            return;
+        }
+        root.wpPendingPath = "";
         root.wpAppliedPair = p;
         wpApplyProc.command = [PlasmaBackend.serviceExecutable, "wallpaper", p];
         wpApplyProc.running = true;
@@ -5350,9 +5393,14 @@ Scope {
             return;
         }
         var pair = wpPairOf(path);
-        if (pair) { wpPairLight = pair.light; wpPairDark = pair.dark; wpAppliedPair = ""; wpApplyAppearance(); return; }
-        wpPairLight = ""; wpPairDark = ""; wpAppliedPair = "";
+        if (pair) { wpPairExplicit = true; wpPairLight = pair.light; wpPairDark = pair.dark; wpAppliedPair = ""; wpPendingPath = ""; wpApplyAppearance(); return; }
+        wpPairExplicit = true;
+        wpPairLight = ""; wpPairDark = ""; wpAppliedPair = ""; wpPendingPath = "";
         wallpaperVideo = "";
+        if (wpApplyProc.running) {
+            wpPendingPath = path;
+            return;
+        }
         wpApplyProc.command = [PlasmaBackend.serviceExecutable, "wallpaper", path];
         wpApplyProc.running = true;
     }
@@ -5373,7 +5421,17 @@ Scope {
                 } catch (e) { root.wpStatus = "Plasma returned an invalid wallpaper response."; }
             }
         }
-        onExited: { root.wallpaperSampleForce = true; wallpaperColorTimer.restart(); }
+        onExited: {
+            root.wallpaperSampleForce = true;
+            wallpaperColorTimer.restart();
+            var nextPath = root.wpPendingPath;
+            root.wpPendingPath = "";
+            if (nextPath !== "" && nextPath !== root.wpAppliedPair) {
+                root.wpAppliedPair = root.wpHasPair ? nextPath : "";
+                wpApplyProc.command = [PlasmaBackend.serviceExecutable, "wallpaper", nextPath];
+                wpApplyProc.running = true;
+            }
+        }
     }
     function wpToggle() {
         root.wpOpen = !root.wpOpen;

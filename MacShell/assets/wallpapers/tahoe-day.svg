@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E6FD9"/>
+      <stop offset="34%" stop-color="#4FA3F7"/>
+      <stop offset="68%" stop-color="#A6DCFF"/>
+      <stop offset="100%" stop-color="#F2E4D0"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="68%" cy="32%" r="44%">
+      <stop offset="0%" stop-color="#FFFDF5" stop-opacity="0.95"/>
+      <stop offset="28%" stop-color="#FFE8B8" stop-opacity="0.52"/>
+      <stop offset="65%" stop-color="#9BD4FF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#4FA3F7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="farPeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D7ECFF"/>
+      <stop offset="55%" stop-color="#8CBCE6"/>
+      <stop offset="100%" stop-color="#5B8FC4"/>
+    </linearGradient>
+    <linearGradient id="midPeak" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#6EA3D6"/>
+      <stop offset="55%" stop-color="#3F74B0"/>
+      <stop offset="100%" stop-color="#274F82"/>
+    </linearGradient>
+    <linearGradient id="nearPeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2A588C"/>
+      <stop offset="60%" stop-color="#1C3F69"/>
+      <stop offset="100%" stop-color="#122B4A"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8BCBF2"/>
+      <stop offset="24%" stop-color="#4B97D6"/>
+      <stop offset="60%" stop-color="#1F63AD"/>
+      <stop offset="100%" stop-color="#113A73"/>
+    </linearGradient>
+    <linearGradient id="shimmer" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#FFF8E6" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glassMist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="3840" height="2160" fill="url(#sky)"/>
+  <rect width="3840" height="1480" fill="url(#sunGlow)"/>
+
+  <!-- Soft atmospheric cloud bands -->
+  <path d="M-120,420 C520,310 1120,470 1840,360 C2520,255 3220,390 3960,300 L3960,540 C3200,610 2480,470 1760,560 C1060,645 440,510 -120,590 Z" fill="#FFFFFF" opacity="0.16"/>
+  <path d="M-100,680 C680,580 1420,730 2260,630 C2980,545 3420,650 3960,590 L3960,780 C3320,835 2760,740 2020,810 C1240,880 540,760 -100,820 Z" fill="#FFFFFF" opacity="0.12"/>
+
+  <!-- Distant sunlit alpine ridge -->
+  <path d="M0,1260 L0,1040 C260,960 470,840 720,855 C960,870 1150,980 1420,930 C1720,875 1940,680 2240,670 C2520,660 2740,810 3010,835 C3290,860 3560,740 3840,795 L3840,1260 Z" fill="url(#farPeak)"/>
+
+  <!-- Mid-ground alpine ridge -->
+  <path d="M0,1310 L0,1110 C310,1045 580,900 890,935 C1210,970 1490,1115 1820,1065 C2150,1015 2440,835 2790,850 C3130,865 3470,1010 3840,955 L3840,1310 Z" fill="url(#midPeak)"/>
+
+  <!-- Foreground shoreline ridge -->
+  <path d="M0,1360 L0,1195 C380,1140 760,1210 1160,1170 C1580,1128 1920,1235 2360,1205 C2840,1172 3360,1085 3840,1145 L3840,1360 Z" fill="url(#nearPeak)"/>
+
+  <!-- Alpine glass lake -->
+  <rect x="0" y="1335" width="3840" height="825" fill="url(#lake)"/>
+  <rect x="0" y="1335" width="3840" height="145" fill="url(#glassMist)"/>
+
+  <!-- Reflected ridge silhouettes -->
+  <path d="M0,1350 C420,1415 840,1495 1290,1460 C1740,1425 2120,1595 2580,1585 C3040,1575 3440,1445 3840,1495 L3840,1350 Z" fill="#184D8C" opacity="0.34"/>
+  <path d="M0,1350 C520,1450 1120,1560 1760,1510 C2400,1460 3080,1625 3840,1545 L3840,1350 Z" fill="#0F3566" opacity="0.24"/>
+
+  <!-- Water surface light ripples -->
+  <ellipse cx="2560" cy="1435" rx="760" ry="18" fill="url(#shimmer)" opacity="0.85"/>
+  <ellipse cx="2490" cy="1520" rx="590" ry="14" fill="url(#shimmer)" opacity="0.62"/>
+  <ellipse cx="2610" cy="1625" rx="440" ry="11" fill="url(#shimmer)" opacity="0.45"/>
+  <ellipse cx="2420" cy="1760" rx="330" ry="9" fill="url(#shimmer)" opacity="0.32"/>
+  <ellipse cx="1180" cy="1685" rx="520" ry="10" fill="#B8E4FF" opacity="0.14"/>
+  <ellipse cx="1480" cy="1910" rx="680" ry="12" fill="#8CCBFF" opacity="0.10"/>
+</svg>

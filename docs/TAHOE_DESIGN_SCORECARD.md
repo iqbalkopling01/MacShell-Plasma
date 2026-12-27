@@ -14,9 +14,9 @@ Baseline scored 2026-12-17 at `1659ef4` (before P0.3 slice), from
 | Control Center | 15 | 4.25 | 12.75 | Rich tiles, Wi-Fi/BT/Focus/Sound/Display subpages, interactive MPRIS scrub + player switcher, timed Focus presets (`NotificationManager`), Night Shift `2500K–6500K` + Dark Mode, CC Edit Mode Pin-to-Menu-Bar + vertical category dots rail (P1.2), plus Tahoe Floating Capture & Recording HUD (`Meta+Shift+5`, 5 modes, Options, red Stop+elapsed MacBar pill, P1.3 — unit/contract + Qt 6.12 compile + live nested KWin 6.8.3 verified, `0` QML errors, `513` samples `P95 = 16 ms`, `0` > 20 ms). Main-desktop acceptance open |
 | Spotlight & Launchpad | 10 | 4.0 | 8.0 | Single-Super, Baloo-independent `search-local` (folders + PDFs/images/archives), inline Klipper `clipPanel` + retention selector, `Alt+1..4` tabs, always-on calc/conversions (SI+IEC) & Quick Actions + stale-query guard (P1.1, unit/contract + nested KWin 6.8.3 verified, 0 QML errors); pill↔results `subRects` morphing (P0.3). Main-desktop acceptance open |
 | Window chrome, menus, popovers | 10 | 3.5 | 7.0 | GTK traffic lights persistent PASS; zero-FBO damped `Spring` popovers landed across all 7 popovers (P0.3, nested-verified). No tiling popover (P2.1) |
-| Icons, folders, widgets | 10 | 2.5 | 5.0 | Original iconography, desktop widgets exist. Dormant widget types, hardcoded dark glass, no dynamic wallpaper pair (P1.5/P2.3) |
+| Icons, folders, widgets | 10 | 3.0 | 6.0 | Original iconography, desktop widgets, and clean-room MIT Tahoe Day/Night vector SVG dynamic wallpaper pair (`tahoe-day.svg`/`tahoe-night.svg`) with safe auto-populate, `PlasmaAppearance.darkMode` sync, and atomic multi-monitor KDE-guarded CAS lease/restore (P1.5, unit/contract + `public_export.py` + live nested KWin 6.8.3 verified, `0` QML errors). Dormant widget types & hardcoded dark widget glass remain for P2.3; main-desktop acceptance open |
 | Motion, themes, consistency | 10 | 3.5 | 7.0 | Springs, Dark/Light sync, appearance leases. OSD/HUD fixed in P0.1 (unaccepted); SDDM still Qt5Compat (P2.2) |
-| **Total** | **100** |  | **77.50** | Target ≥ 80 (main-desktop acceptance required for full P0/P1 credit) |
+| **Total** | **100** |  | **78.50** | Target ≥ 80 (main-desktop acceptance required for full P0/P1 credit) |
 
 ## Dimensions
 

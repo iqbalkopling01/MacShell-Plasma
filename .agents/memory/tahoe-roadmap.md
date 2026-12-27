@@ -48,7 +48,14 @@ status snapshot only — update it when a status actually changes.
   with dynamic mock `org.kde.kdeconnect` verified, `0` QML errors, `438`
   RenderLoop samples `P95 = 16 ms`, `0` > 20 ms; main-desktop acceptance NOT
   TESTED).
-- P1.5 (dynamic wallpaper pair & multi-monitor sync): TODO.
+- P1.5 Out-of-the-box clean-room MIT Tahoe Day/Night SVG dynamic wallpaper pair
+  (`MacShell/assets/wallpapers/tahoe-{day,night}.svg`), safe auto-populate
+  (never overwrites custom pair or explicit single wallpaper), seamless
+  `PlasmaAppearance.darkMode` sync with rapid-toggle queue, and KDE-guarded
+  multi-monitor atomic switching + CAS lease/restore (`plasma_services.py` +
+  `packaging/install.py`): IMPLEMENTED (unit/contract + Qt 6.12 compile +
+  `public_export.py` + live nested KWin 6.8.3 Dark↔Light verified, `0` QML
+  errors; main-desktop acceptance NOT TESTED).
 - P2.1–P2.4 (tiling popover, SDDM Qt6 port, widgets, portal helper): TODO.
-- Design score: 77.50/100 after P1.4 nested verification (baseline
-  66/100, `docs/TAHOE_DESIGN_SCORECARD.md`), target ≥80.
+- Design score: 78.50/100 after Sprint 4 (P1.3–P1.5) nested verification
+  (baseline 66/100, `docs/TAHOE_DESIGN_SCORECARD.md`), target ≥80.

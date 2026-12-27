@@ -128,7 +128,12 @@ Comparing the full `v0.2.0` codebase (`MacShell/*.qml`, `effects/macshell-refrac
   2. **Tahoe Live Activities Capsule in `MacBar`:**
      - Dynamic Liquid Glass pill next to the right Menu Bar cluster that appears automatically during active **Clock Timers** (`ClockApp.qml`), **Screen Recordings**, or **KDE Connect file transfers**, expanding into a live progress popover on hover/click.
 
-### P1.5 — Out-of-the-Box Tahoe Dynamic Wallpaper Pair & Seamless Monitor Sync
+### P1.5 — Out-of-the-Box Tahoe Dynamic Wallpaper Pair & Seamless Monitor Sync — IMPLEMENTED (Nested-Verified; Main Acceptance Open)
+- **Implemented & nested-verified (2026-12-28):**
+  1. **Original Clean-Room MIT Vector/Gradient SVG Pair (`MacShell/assets/wallpapers/tahoe-day.svg`, `tahoe-night.svg`):** Pure SVG gradients and matching alpine-lake Bezier silhouettes (`3840x2160`, zero embedded rasters, zero external URLs, zero Apple artwork; documented in `MacShell/assets/ASSET_PROVENANCE.md`).
+  2. **Safe Auto-Populate & Seamless `PlasmaAppearance.darkMode` Sync (`MacShell/MacBar.qml`):** `resolveWallpaperPairDefaults()` / `ensureDefaultWallpaperPair()` auto-populates `wpPairLight`/`wpPairDark` with the MIT pair when unconfigured, never overwriting a user's existing custom pair or explicit single-wallpaper choice (`wpPairExplicit`); `wpPairOf()` supports both `*-Light`/`*-Dark` and `*-day`/`*-night`; `wpPendingPath` queues rapid Dark ↔ Light toggles cleanly.
+  3. **Atomic Multi-Monitor Switching + KDE Guard + CAS Lease (`integrations/plasma_services.py`, `packaging/install.py`):** `wallpaper_script()` validates and collects all target desktops before mutating any monitor in one atomic `evaluateScript` batch, enforces `_require_kde_session()` on mutations (`--restore` is a clean no-op outside KDE), journals original per-monitor `(plugin, url, fillMode)` atomically (`0600`) in `wallpaper-lease.json`, restores only CAS-owned monitors (preserving non-`org.kde.image` plugins untouched), and hooks into `packaging/install.py --uninstall`.
+  - Verified via unit/mocked tests (`integrations` 171/171, `backend` 60/60 private bus, `packaging` 45/45, `control_center.test.cjs`), Qt 6.12 `qmllint` + `qmlcachegen` (64/64), `packaging/public_export.py` audit PASS with both SVGs, and live nested KWin 6.8.3 (`MacShell/shell.qml`, both unconfigured auto-populate + Dark ↔ Light switch and pre-configured custom-pair preservation, `0` QML errors). Main-desktop acceptance: **NOT TESTED**.
 - **Current Codebase Finding:**
   - `MacBar.qml:4264-4325` implements `wallpaperAppearance` (`auto | light | dark | dynamic`) and `wpPairLight` / `wpPairDark`, **but** ships without a default MIT dynamic Day/Night wallpaper pair and requires manual pairing.
 - **v0.3.0 Engineering Design:**

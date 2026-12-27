@@ -392,6 +392,15 @@ def uninstall(paths: dict[str, Path], *, dry_run: bool = False) -> None:
                        MACSHELL_PLASMA_CONFIG_DIR=str(paths["settings"]))
         subprocess.run([sys.executable, str(osd_helper), "restore"], env=osd_env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    wp_helper = paths["data"] / "integrations/plasma_services.py"
+    wp_lease = paths["state"] / "wallpaper-lease.json"
+    if wp_helper.is_file() and wp_lease.is_file():
+        wp_env = dict(os.environ,
+                      XDG_CONFIG_HOME=str(paths["settings"].parent),
+                      XDG_STATE_HOME=str(paths["state"].parent),
+                      MACSHELL_PLASMA_CONFIG_DIR=str(paths["settings"]))
+        subprocess.run([sys.executable, str(wp_helper), "wallpaper", "--restore"], env=wp_env,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     with installation_lock(paths):
         current = load_manifest(paths)
         if not current:

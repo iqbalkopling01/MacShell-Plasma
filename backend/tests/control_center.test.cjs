@@ -156,6 +156,70 @@ assert.ok(source.includes('id: liveActivityPop'), 'Live Activities popover must 
 assert.ok(source.includes('id: cContinuity'), 'Continuity CC tile must exist');
 assert.ok(source.includes('id: ccContinuityPage'), 'Continuity CC subpage must exist');
 assert.ok(source.includes('kdeConnectDevices'), 'Battery popover & CC must bind to kdeConnectDevices');
+
+// P1.5: Dynamic Wallpaper pair defaults & Dark<->Light seamless sync contract
+const wpCalls = [];
+const wpCtx = vm.createContext({
+    wpDirList: ['/assets/wallpapers/tahoe-day.svg', '/assets/wallpapers/tahoe-night.svg', '/pics/Peak-Light.png', '/pics/Peak-Dark.png'],
+    wallpaperAppearance: 'auto',
+    darkMode: false,
+    wpPairLight: '',
+    wpPairDark: '',
+    wpAppliedPair: '',
+    wpPendingPath: '',
+    wallpaperPath: '',
+    wallpaperVideo: '',
+    hub: { dock: { wallpaperPath: '' }, widgets: null },
+    PlasmaBackend: { serviceExecutable: '/usr/bin/plasma-service' },
+    wpApplyProc: { running: false, command: null },
+    root: null
+});
+wpCtx.root = wpCtx;
+Object.defineProperty(wpCtx, 'wpHasPair', { get() { return wpCtx.wpPairLight !== '' && wpCtx.wpPairDark !== ''; } });
+vm.runInContext(
+    method('resolveWallpaperPairDefaults') + '\n' +
+    method('wpPairOf') + '\n' +
+    method('hhmmToMin') + '\n' +
+    method('wpApplyAppearance'),
+    wpCtx
+);
+
+// 1. Unconfigured -> auto-populates built-in MIT Day/Night SVGs; configured -> never overwritten
+const autoPop = wpCtx.resolveWallpaperPairDefaults('', '', '/assets/tahoe-day.svg', '/assets/tahoe-night.svg');
+assert.equal(autoPop.populated, true);
+assert.equal(autoPop.light, '/assets/tahoe-day.svg');
+assert.equal(autoPop.dark, '/assets/tahoe-night.svg');
+
+const keepUser = wpCtx.resolveWallpaperPairDefaults('/my/custom-day.png', '/my/custom-night.png', '/assets/tahoe-day.svg', '/assets/tahoe-night.svg');
+assert.equal(keepUser.populated, false);
+assert.equal(keepUser.light, '/my/custom-day.png');
+assert.equal(keepUser.dark, '/my/custom-night.png');
+
+const keepPartial = wpCtx.resolveWallpaperPairDefaults('/my/only-light.png', '', '/assets/tahoe-day.svg', '/assets/tahoe-night.svg', false);
+assert.equal(keepPartial.populated, false);
+const keepExplicitSingle = wpCtx.resolveWallpaperPairDefaults('', '', '/assets/tahoe-day.svg', '/assets/tahoe-night.svg', true);
+assert.equal(keepExplicitSingle.populated, false, 'explicit single-wallpaper user choice must never be overwritten on restart');
+
+// 2. wpPairOf recognizes both *-day/*-night and *-Light/*-Dark pairs
+const dayPair = wpCtx.wpPairOf('/assets/wallpapers/tahoe-day.svg');
+assert.deepEqual({ light: dayPair.light, dark: dayPair.dark }, { light: '/assets/wallpapers/tahoe-day.svg', dark: '/assets/wallpapers/tahoe-night.svg' });
+const lightPair = wpCtx.wpPairOf('/pics/Peak-Dark.png');
+assert.deepEqual({ light: lightPair.light, dark: lightPair.dark }, { light: '/pics/Peak-Light.png', dark: '/pics/Peak-Dark.png' });
+
+// 3. Seamless Light <-> Dark sync dispatches atomic multi-monitor wallpaper switch and queues rapid toggles
+wpCtx.wpPairLight = '/assets/wallpapers/tahoe-day.svg';
+wpCtx.wpPairDark = '/assets/wallpapers/tahoe-night.svg';
+wpCtx.darkMode = false;
+wpCtx.wpApplyAppearance();
+assert.deepEqual(Array.from(wpCtx.wpApplyProc.command), ['/usr/bin/plasma-service', 'wallpaper', '/assets/wallpapers/tahoe-day.svg']);
+assert.equal(wpCtx.wpApplyProc.running, true);
+// Rapid flip to Dark while Light apply is still running must queue wpPendingPath instead of dropping it
+wpCtx.darkMode = true;
+wpCtx.wpApplyAppearance();
+assert.equal(wpCtx.wpPendingPath, '/assets/wallpapers/tahoe-night.svg');
+
+assert.ok(source.includes('assets/wallpapers/tahoe-day.svg'), 'MacBar.qml must reference built-in tahoe-day.svg');
+assert.ok(source.includes('assets/wallpapers/tahoe-night.svg'), 'MacBar.qml must reference built-in tahoe-night.svg');
 console.log('Control Center isolated behavior checks passed');
 
 const trayBody = source.match(/readonly property var spectacleTray: \{([\s\S]*?)\n    \}/)[1];
