@@ -325,6 +325,158 @@ class ServicesTest(unittest.TestCase):
                 self.assertEqual([item["path"] for item in safe["folders"]], [str(tricky)])
                 self.assertFalse((home / "PWNED").exists())
 
+    def test_search_local_finds_documents_pdfs_images_archives_with_kind_filter_and_budget(self):
+        with tempfile.TemporaryDirectory() as fake_home:
+            home = Path(fake_home)
+            docs = home / "Documents"
+            pics = home / "Pictures"
+            dl = home / "Downloads"
+            (docs / "Tahoe-Spec").mkdir(parents=True)
+            pics.mkdir(parents=True)
+            dl.mkdir(parents=True)
+            pdf = docs / "Tahoe-Design.pdf"
+            img = pics / "tahoe-wallpaper.png"
+            arc = dl / "tahoe-backup.tar.gz"
+            junk = dl / "tahoe-temp.tmp"
+            hidden = home / ".secret" / "tahoe-hidden.pdf"
+            hidden.parent.mkdir(parents=True)
+            for f in (pdf, img, arc, junk, hidden):
+                f.write_bytes(b"test")
+
+            env = {"HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config")}
+            with patch.dict("os.environ", env, clear=False):
+                t0 = svc.time.monotonic()
+                all_res = svc.search_local(self.args("search-local", "tahoe", "--kind", "all", "--limit", "10"))
+                elapsed_ms = (svc.time.monotonic() - t0) * 1000.0
+                self.assertTrue(all_res["ok"])
+                self.assertEqual(all_res["action"], "search-local")
+                self.assertLess(elapsed_ms, 100.0, "search-local must stay within <100ms budget")
+                by_name = {it["name"]: it for it in all_res["items"]}
+                self.assertIn("Tahoe-Spec", by_name)
+                self.assertTrue(by_name["Tahoe-Spec"]["isDir"])
+                self.assertIn("Tahoe-Design.pdf", by_name)
+                self.assertEqual(by_name["Tahoe-Design.pdf"]["category"], "PDF Document")
+                self.assertFalse(by_name["Tahoe-Design.pdf"]["isDir"])
+                self.assertIn("tahoe-wallpaper.png", by_name)
+                self.assertEqual(by_name["tahoe-wallpaper.png"]["category"], "Image")
+                self.assertIn("tahoe-backup.tar.gz", by_name)
+                self.assertEqual(by_name["tahoe-backup.tar.gz"]["category"], "Archive")
+                self.assertNotIn("tahoe-temp.tmp", by_name)
+                self.assertNotIn("tahoe-hidden.pdf", by_name)
+
+                files_only = svc.search_local(self.args("search-local", "tahoe", "--kind", "files"))
+                self.assertTrue(all(not it["isDir"] for it in files_only["items"]))
+                self.assertEqual(len(files_only["items"]), 3)
+
+                folders_only = svc.search_local(self.args("search-local", "tahoe", "--kind", "folders"))
+                self.assertEqual([it["name"] for it in folders_only["items"]], ["Tahoe-Spec"])
+
+    def test_eject_unmounts_removable_drives_and_reports_when_none(self):
+        lsblk_payload = json.dumps({
+            "blockdevices": [
+                {"name": "nvme0n1", "path": "/dev/nvme0n1", "rm": False, "hotplug": False, "type": "disk",
+                 "children": [{"name": "nvme0n1p1", "path": "/dev/nvme0n1p1", "rm": False, "hotplug": False,
+                               "type": "part", "mountpoints": ["/"]}]},
+                {"name": "sdb", "path": "/dev/sdb", "rm": True, "hotplug": True, "type": "disk",
+                 "children": [{"name": "sdb1", "path": "/dev/sdb1", "rm": True, "hotplug": True,
+                               "type": "part", "mountpoints": ["/run/media/user/USB"], "label": "USB"}]},
+            ]
+        })
+        cmds = []
+        def fake_run(argv, **kwargs):
+            cmds.append(list(argv))
+            if Path(argv[0]).name == "lsblk":
+                return subprocess.CompletedProcess(argv, 0, lsblk_payload, "")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        with patch.object(svc, "executable", side_effect=lambda *names: names[0]), \
+             patch.object(svc, "run", side_effect=fake_run):
+            res = svc.eject_removable(self.args("eject"))
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["ejected"], ["/dev/sdb1"])
+        self.assertIn(["udisksctl", "unmount", "-b", "/dev/sdb1"], cmds)
+
+        empty_payload = json.dumps({"blockdevices": []})
+        with patch.object(svc, "executable", side_effect=lambda *names: names[0]), \
+             patch.object(svc, "run", return_value=subprocess.CompletedProcess(["lsblk"], 0, empty_payload, "")):
+            with self.assertRaises(svc.ServiceError):
+                svc.eject_removable(self.args("eject"))
+
+    def test_eject_never_unmounts_or_powers_off_system_or_mixed_disks(self):
+        # Even if rm="0" string or hotplug=True with /efi or crypt sibling, must refuse.
+        mixed_payload = json.dumps({
+            "blockdevices": [
+                {"name": "nvme0n1", "path": "/dev/nvme0n1", "rm": "0", "hotplug": "0", "type": "disk",
+                 "children": [{"name": "nvme0n1p1", "path": "/dev/nvme0n1p1", "rm": "0", "type": "part", "mountpoints": ["/efi"]}]},
+                {"name": "sda", "path": "/dev/sda", "rm": True, "hotplug": True, "type": "disk",
+                 "children": [
+                     {"name": "sda1", "path": "/dev/sda1", "rm": True, "type": "part", "mountpoints": ["/run/media/user/USB"]},
+                     {"name": "sda2", "path": "/dev/sda2", "rm": True, "type": "crypt", "mountpoints": ["/var/log"]},
+                 ]},
+            ]
+        })
+        with patch.object(svc, "executable", side_effect=lambda *names: names[0]), \
+             patch.object(svc, "run", return_value=subprocess.CompletedProcess(["lsblk"], 0, mixed_payload, "")):
+            with self.assertRaises(svc.ServiceError):
+                svc.eject_removable(self.args("eject"))
+
+    def test_clipboard_prune_preserves_non_text_and_entries_beyond_limit(self):
+        import hashlib
+        klipper = self._fake_klipper(["fresh1", "fresh2", "fresh3", "expired_old"])
+        now = 1_800_000_000.0
+        old_hash = hashlib.sha256(b"expired_old").hexdigest()
+        with tempfile.TemporaryDirectory() as fake_home:
+            home = Path(fake_home)
+            state_dir = home / ".local" / "state" / "macshell-plasma"
+            state_dir.mkdir(parents=True)
+            (state_dir / "clipboard-seen.json").write_text(json.dumps({
+                hashlib.sha256(b"fresh1").hexdigest(): now - 60,
+                hashlib.sha256(b"fresh2").hexdigest(): now - 120,
+                hashlib.sha256(b"fresh3").hexdigest(): now - 180,
+                old_hash: now - 7200,
+            }))
+            env = {"HOME": str(home), "XDG_STATE_HOME": str(home / ".local/state"), "XDG_DATA_HOME": str(home / ".local/share")}
+            with patch.dict("os.environ", env, clear=False), \
+                 patch.object(svc, "_klipper_interface", return_value=klipper), \
+                 patch.object(svc.time, "time", return_value=now):
+                # Limit=2 with --prune must NOT wipe fresh3 (beyond limit=2)!
+                res = svc.clipboard(self.args("clipboard", "list", "--limit", "2", "--retention", "30m", "--prune"))
+                self.assertEqual(len(res["items"]), 2)
+                self.assertEqual(klipper.items, ["fresh1", "fresh2", "fresh3"])
+
+        # When Klipper contains a non-text (empty getClipboardHistoryItem) entry, prune must NOT clear Klipper
+        class NonTextKlipper:
+            def __init__(self):
+                self.cleared = 0
+            def getClipboardHistoryMenu(self):
+                return ["[Image 100x100]", "old text"]
+            def getClipboardHistoryItem(self, idx):
+                return "" if idx == 0 else "old text"
+            def clearClipboardHistory(self):
+                self.cleared += 1
+        nt = NonTextKlipper()
+        with tempfile.TemporaryDirectory() as fake_home:
+            home = Path(fake_home)
+            state_dir = home / ".local" / "state" / "macshell-plasma"
+            state_dir.mkdir(parents=True)
+            (state_dir / "clipboard-seen.json").write_text(json.dumps({
+                hashlib.sha256(b"old text").hexdigest(): now - 7200,
+            }))
+            env = {"HOME": str(home), "XDG_STATE_HOME": str(home / ".local/state"), "XDG_DATA_HOME": str(home / ".local/share")}
+            with patch.dict("os.environ", env, clear=False), \
+                 patch.object(svc, "_klipper_interface", return_value=nt), \
+                 patch.object(svc.time, "time", return_value=now):
+                res = svc.clipboard(self.args("clipboard", "list", "--retention", "30m", "--prune"))
+                self.assertEqual(res["items"], [])
+                self.assertEqual(nt.cleared, 0, "Must never clear Klipper history when non-text image entries exist")
+
+    def test_empty_trash_uses_ktrash_when_available(self):
+        with patch.object(svc, "executable", return_value="ktrash6"), \
+             patch.object(svc, "run", return_value=subprocess.CompletedProcess(["ktrash6"], 0, "", "")) as run_mock:
+            res = svc.empty_trash(self.args("empty-trash"))
+        self.assertTrue(res["ok"])
+        run_mock.assert_called_once_with(["ktrash6", "--empty"])
+
     def test_osd_policy_subcommand_routes_modes(self):
         import sys
         fake_osd = type(sys)("osd_policy")
@@ -336,6 +488,109 @@ class ServicesTest(unittest.TestCase):
             res2 = svc.osd_policy(self.args("osd-policy", "restore"))
             self.assertTrue(res2["ok"])
         self.assertEqual(calls, ["enable", "restore"])
+
+    def _fake_klipper(self, initial_items: list[str]):
+        class FakeKlipper:
+            def __init__(self, items):
+                self.items = list(items)
+                self.cleared_contents = 0
+                self.cleared_history = 0
+                self.set_calls = []
+
+            def getClipboardHistoryMenu(self):
+                return [item[:80] for item in self.items]
+
+            def getClipboardHistoryItem(self, idx):
+                i = int(idx)
+                return self.items[i] if 0 <= i < len(self.items) else ""
+
+            def setClipboardContents(self, text):
+                val = str(text)
+                self.set_calls.append(val)
+                self.items = [x for x in self.items if x != val]
+                self.items.insert(0, val)
+
+            def clearClipboardHistory(self):
+                self.cleared_history += 1
+                self.items = []
+
+            def clearClipboardContents(self):
+                self.cleared_contents += 1
+
+        return FakeKlipper(initial_items)
+
+    def test_clipboard_popup_remains_backward_compatible(self):
+        with patch.object(svc, "qdbus", return_value="") as qdbus_mock:
+            res = svc.clipboard(self.args("clipboard"))
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["opened"], "klipper")
+        qdbus_mock.assert_called_once_with("org.kde.klipper", "/klipper", "showKlipperPopupMenu")
+
+    def test_clipboard_list_copy_delete_clear_and_retention_via_klipper_dbus(self):
+        import hashlib
+        klipper = self._fake_klipper([
+            "https://kde.org/plasma",
+            "#0a84ff",
+            "Old note from last week",
+        ])
+        now = 1_800_000_000.0
+        old_hash = hashlib.sha256(b"Old note from last week").hexdigest()
+        recent_hash = hashlib.sha256(b"https://kde.org/plasma").hexdigest()
+        color_hash = hashlib.sha256(b"#0a84ff").hexdigest()
+
+        with tempfile.TemporaryDirectory() as fake_home:
+            home = Path(fake_home)
+            state_dir = home / ".local" / "state" / "macshell-plasma"
+            state_dir.mkdir(parents=True)
+            (state_dir / "clipboard-seen.json").write_text(json.dumps({
+                recent_hash: now - 120,
+                color_hash: now - 600,
+                old_hash: now - 3600 * 48,
+            }))
+            env = {
+                "HOME": str(home),
+                "XDG_STATE_HOME": str(home / ".local" / "state"),
+                "XDG_DATA_HOME": str(home / ".local" / "share"),
+            }
+            with patch.dict("os.environ", env, clear=False), \
+                 patch.object(svc, "_klipper_interface", return_value=klipper), \
+                 patch.object(svc.time, "time", return_value=now):
+                # 1. Default retention returns all 3 items
+                listed = svc.clipboard(self.args("clipboard", "list", "--retention", "default"))
+                self.assertTrue(listed["ok"])
+                self.assertEqual(len(listed["items"]), 3)
+                self.assertEqual(listed["items"][0]["text"], "https://kde.org/plasma")
+                self.assertEqual(listed["items"][1]["text"], "#0a84ff")
+                self.assertEqual(listed["items"][1]["hash"], color_hash)
+
+                # 2. 30m retention filters expired item without touching Klipper unless --prune
+                short = svc.clipboard(self.args("clipboard", "list", "--retention", "30m"))
+                self.assertEqual([it["text"] for it in short["items"]], ["https://kde.org/plasma", "#0a84ff"])
+                self.assertEqual(len(klipper.items), 3)
+
+                # 3. 30m retention with --prune removes expired item from Klipper
+                pruned = svc.clipboard(self.args("clipboard", "list", "--retention", "30m", "--prune"))
+                self.assertEqual([it["text"] for it in pruned["items"]], ["https://kde.org/plasma", "#0a84ff"])
+                self.assertEqual(klipper.items, ["https://kde.org/plasma", "#0a84ff"])
+
+                # 4. Copy rejects stale hash, succeeds with matching hash
+                with self.assertRaises(svc.ServiceError):
+                    svc.clipboard(self.args("clipboard", "copy", "--index", "1", "--hash", "0000dead"))
+                copied = svc.clipboard(self.args("clipboard", "copy", "--index", "1", "--hash", color_hash))
+                self.assertTrue(copied["ok"])
+                self.assertEqual(klipper.items[0], "#0a84ff")
+
+                # 5. Delete removes only target item and preserves remaining order
+                deleted = svc.clipboard(self.args("clipboard", "delete", "--index", "0", "--hash", color_hash))
+                self.assertTrue(deleted["ok"])
+                self.assertEqual(klipper.items, ["https://kde.org/plasma"])
+
+                # 6. Clear wipes Klipper history and contents
+                cleared = svc.clipboard(self.args("clipboard", "clear"))
+                self.assertTrue(cleared["ok"])
+                self.assertEqual(klipper.items, [])
+                self.assertGreaterEqual(klipper.cleared_history, 1)
+                self.assertGreaterEqual(klipper.cleared_contents, 1)
 
 
 if __name__ == "__main__":

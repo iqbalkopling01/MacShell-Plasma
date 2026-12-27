@@ -23,6 +23,13 @@ Item {
         backend.item.setManual(value);
         if (!backend.item.error) confirm.restart();
     }
+    function setForDuration(durationMs) {
+        if (!available || busy) return;
+        confirmationError = "";
+        requested = true;
+        backend.item.setForDuration(durationMs);
+        if (!backend.item.error) confirm.restart();
+    }
     function toggle() { setManual(!manual); }
     Loader { id: backend; source: "NativeDndSettings.qml" }
     Timer {

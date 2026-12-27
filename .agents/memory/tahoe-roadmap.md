@@ -19,8 +19,13 @@ status snapshot only — update it when a status actually changes.
   (`RunSelfTest()` pixel-readback + warmed-up nested KWin 6.8.3 Intel UHD G1
   benchmark PASS across `1.0x/1.25x/1.5x/2.0x`, `P95 = 16.67 ms`, `0` frames >
   20 ms; main-compositor staging & main-desktop acceptance NOT TESTED).
-- P1.1–P1.5 (Spotlight tabs/Klipper, Control Center overhaul, capture HUD,
-  KDE Connect/Live Activities, dynamic wallpaper): TODO.
+- P1.1 Spotlight 4-tab parity, inline Klipper clipboard, `search-local`, and
+  always-on calc/conversions/Quick Actions: IMPLEMENTED (unit/mocked D-Bus,
+  6 JS contracts, Qt 6.12 `qmllint` + `qmlcachegen` 64/64, temp-HOME `smoke.py`,
+  `public_export.py`, and live `MacShell/shell.qml` nested KWin 6.8.3 verified
+  with `0` QML runtime errors; main-desktop acceptance NOT TESTED).
+- P1.2–P1.5 (Control Center overhaul, capture HUD, KDE Connect/Live Activities,
+  dynamic wallpaper): TODO.
 - P2.1–P2.4 (tiling popover, SDDM Qt6 port, widgets, portal helper): TODO.
-- Design score: 70.75/100 after Sprint 2 nested verification (baseline 66/100,
-  `docs/TAHOE_DESIGN_SCORECARD.md`), target ≥80.
+- Design score: 72.75/100 after Sprint 3 P1.1 nested verification (baseline
+  66/100, `docs/TAHOE_DESIGN_SCORECARD.md`), target ≥80.

@@ -12,11 +12,11 @@ Baseline scored 2026-12-17 at `1659ef4` (before P0.3 slice), from
 | Dock | 15 | 4.25 | 12.75 | Magnification, grouping, PipeWire previews, smart hide — main-gate PASS. Translucent Tahoe preview cards + rounded capture mask + close (`×`) pill + spring hover landed (P0.3, contract/bytecode verified; main acceptance open) |
 | Menu Bar | 10 | 3.5 | 7.0 | Real DBusMenu app menus; borderless transparent + frosted-on-maximized (P0.2) + active dropdown `subRects` morph (P0.3, nested-verified at `1.25x`). 0.3.0 behavior not main-accepted yet |
 | Control Center | 15 | 3.0 | 9.0 | Rich tiles, Wi-Fi/BT subpages, battery popover PASS. No Sound/Display/Focus subpages, media scrub, pin-to-bar (P1.2) |
-| Spotlight & Launchpad | 10 | 3.0 | 6.0 | Single-Super, Baloo-independent folder search PASS; pill↔results `subRects` morphing landed (P0.3). Clipboard tab bypasses inline UI; calc/quick-keys fallback-only (P1.1) |
+| Spotlight & Launchpad | 10 | 4.0 | 8.0 | Single-Super, Baloo-independent `search-local` (folders + PDFs/images/archives), inline Klipper `clipPanel` + retention selector, `Alt+1..4` tabs, always-on calc/conversions (SI+IEC) & Quick Actions + stale-query guard (P1.1, unit/contract + nested KWin 6.8.3 verified, 0 QML errors); pill↔results `subRects` morphing (P0.3). Main-desktop acceptance open |
 | Window chrome, menus, popovers | 10 | 3.5 | 7.0 | GTK traffic lights persistent PASS; zero-FBO damped `Spring` popovers landed across all 7 popovers (P0.3, nested-verified). No tiling popover (P2.1) |
 | Icons, folders, widgets | 10 | 2.5 | 5.0 | Original iconography, desktop widgets exist. Dormant widget types, hardcoded dark glass, no dynamic wallpaper pair (P1.5/P2.3) |
 | Motion, themes, consistency | 10 | 3.5 | 7.0 | Springs, Dark/Light sync, appearance leases. OSD/HUD fixed in P0.1 (unaccepted); SDDM still Qt5Compat (P2.2) |
-| **Total** | **100** |  | **70.75** | Target ≥ 80 (main-desktop acceptance required for full P0 credit) |
+| **Total** | **100** |  | **72.75** | Target ≥ 80 (main-desktop acceptance required for full P0/P1 credit) |
 
 ## Dimensions
 

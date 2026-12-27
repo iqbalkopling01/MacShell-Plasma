@@ -159,5 +159,304 @@ assert.equal(osdCtx.osdValueLabelForEvent('powerprofile', 1, false, 'power-saver
 assert.equal(osdCtx.osdValueLabelForEvent('volume', 0.64, true, ''), 'Muted');
 assert.equal(osdCtx.osdValueLabelForEvent('brightness', 0.75, false, ''), '75%');
 
+// Sprint 3 (P1.1 Step 1): Inline Klipper Clipboard tab contract
+let clipRefreshes = 0;
+let nativeClipDelayCalls = 0;
+let spotFocusCalls = 0;
+const spModeCtx = vm.createContext({
+    pop: 'spot',
+    spMode: 'home',
+    spQuery: 'abc',
+    spHoverLabel: 'Clipboard',
+    spSel: 2,
+    armed: 'x',
+    clipMenu: true,
+    emCat: 0,
+    spInput: { text: 'abc', cursorPosition: 3, forceActiveFocus() {} },
+    appsInput: { text: '' },
+    clipInput: { text: '' },
+    emojiInput: { text: '' },
+    nativeClipboardDelay: { restart() { nativeClipDelayCalls++; } },
+    spFocusTimer: { restart() { spotFocusCalls++; } },
+    root: {
+        clipRefresh() { clipRefreshes++; },
+        emojiRecent: []
+    }
+});
+vm.runInContext(method('spSetMode'), spModeCtx);
+spModeCtx.spSetMode('clip');
+assert.equal(spModeCtx.pop, 'spot', 'spSetMode("clip") must keep Spotlight open for inline clipPanel');
+assert.equal(spModeCtx.spMode, 'clip', 'spSetMode("clip") must activate built-in clip mode');
+assert.equal(nativeClipDelayCalls, 0, 'spSetMode("clip") must NOT fall back to nativeClipboardDelay');
+assert.equal(clipRefreshes, 1, 'spSetMode("clip") must refresh Klipper entries');
+assert.equal(spotFocusCalls, 1, 'spSetMode("clip") must focus clipInput');
+
+const spotOpenCtx = vm.createContext({
+    spotlightEnabled: true,
+    spotWant: 'home',
+    spotRequest: 0,
+    nativeClipboardDelay: { restart() { throw new Error('spotOpen("clip") must not call nativeClipboardDelay'); } }
+});
+vm.runInContext(method('spotOpen'), spotOpenCtx);
+spotOpenCtx.spotOpen('clip');
+assert.equal(spotOpenCtx.spotWant, 'clip', 'spotOpen("clip") must request inline clip tab');
+assert.equal(spotOpenCtx.spotRequest, 1, 'spotOpen("clip") must trigger Spotlight open');
+
+const clipEntryCtx = vm.createContext({
+    I18n: { tr: s => s, locale: () => ({ toString: () => '27 Dec' }) },
+    Qt: { formatDateTime: () => '18:30' },
+    root: { use24h: true },
+    clipDir: '/tmp/clip',
+    clipWhen: () => 'Copied 18:30'
+});
+vm.runInContext(method('normalizeQtColor') + '\n' + method('clipEntry'), clipEntryCtx);
+const urlItem = clipEntryCtx.clipEntry('0', 'https://kde.org/plasma', 1700000000, 'hash-url', 0);
+assert.equal(urlItem.kind, 'url');
+assert.equal(urlItem.host, 'kde.org');
+assert.equal(urlItem.hash, 'hash-url');
+const colorItem = clipEntryCtx.clipEntry('1', '#0a84ff', 1700000000, 'hash-col', 1);
+assert.equal(colorItem.kind, 'color');
+assert.equal(colorItem.color, '#0a84ff');
+const rgbColor = clipEntryCtx.clipEntry('2', 'rgb(10, 132, 255)', 1700000000, 'hash-rgb', 2);
+assert.equal(rgbColor.kind, 'color');
+assert.equal(rgbColor.color, '#0a84ff', 'rgb() must normalize to Qt-compatible hex color');
+const cssHex8 = clipEntryCtx.clipEntry('3', '#0a84ff80', 1700000000, 'hash-hex8', 3);
+assert.equal(cssHex8.kind, 'color');
+assert.equal(cssHex8.color, '#800a84ff', 'CSS #RRGGBBAA must convert to Qt #AARRGGBB');
+const invalidRgb = clipEntryCtx.clipEntry('4', 'rgb(999, 0, 0)', 1700000000, 'hash-bad', 4);
+assert.equal(invalidRgb.kind, 'text', 'Out-of-range rgb(999,0,0) must not be parsed as color');
+const multiText = clipEntryCtx.clipEntry('5', 'Line one\n  Line two', 1700000000, 'hash-txt', 5);
+assert.equal(multiText.kind, 'text');
+assert.equal(multiText.title, 'Line one Line two');
+assert.equal(multiText.text, 'Line one\n  Line two');
+assert.ok(source.includes('clipSetRetention'), 'MacBar must expose retention selector helper');
+assert.ok(!/sh\("cliphist /.test(source), 'Clipboard actions must use Klipper D-Bus service instead of cliphist');
+
+// Sprint 3 (P1.1 Step 2): Keyboard tabs Alt+1..4 (Apps / Files / Actions / Clipboard)
+let recentsLoaded = 0;
+let tabClipRefreshes = 0;
+const keyTabCtx = vm.createContext({
+    Qt: {
+        AltModifier: 0x08000000,
+        ControlModifier: 0x04000000,
+        ShiftModifier: 0x02000000,
+        Key_1: 0x31, Key_2: 0x32, Key_3: 0x33, Key_4: 0x34,
+        Key_Escape: 0x01000000, Key_Down: 0x01000015, Key_Up: 0x01000013,
+        Key_Left: 0x01000012, Key_Right: 0x01000014, Key_Tab: 0x01000001,
+        Key_Backtab: 0x01000002, Key_Delete: 0x01000007,
+        Key_Return: 0x01000004, Key_Enter: 0x01000005
+    },
+    pop: 'spot',
+    spMode: 'home',
+    spQuery: '',
+    spHoverLabel: '',
+    spSel: 0,
+    armed: '',
+    clipMenu: false,
+    emCat: 0,
+    emCols: 12,
+    spResults: [],
+    spInput: { text: '', cursorPosition: 0, forceActiveFocus() {} },
+    appsInput: { text: '' },
+    clipInput: { text: '' },
+    emojiInput: { text: '' },
+    spFocusTimer: { restart() {} },
+    spEscape() {},
+    spMove() {},
+    spEnter() {},
+    root: {
+        clipRefresh() { tabClipRefreshes++; },
+        clipDelete() {},
+        clipPick() {},
+        loadRecents() { recentsLoaded++; },
+        emojiRecent: []
+    }
+});
+vm.runInContext(method('spSetMode') + '\n' + method('spSelectTab') + '\n' + method('spKey'), keyTabCtx);
+function sendKey(key, modifiers) {
+    const ev = { key, modifiers: modifiers || 0, accepted: false };
+    keyTabCtx.spKey(ev);
+    return ev;
+}
+assert.equal(sendKey(0x31, 0x08000000).accepted, true, 'Alt+1 must be handled');
+assert.equal(keyTabCtx.spMode, 'apps', 'Alt+1 must switch to Apps tab');
+
+assert.equal(sendKey(0x32, 0x08000000).accepted, true, 'Alt+2 must be handled');
+assert.equal(keyTabCtx.spMode, 'home', 'Alt+2 must switch to home/Files prefix');
+assert.equal(keyTabCtx.spInput.text, 'file ', 'Alt+2 must prefill "file " prefix');
+assert.equal(keyTabCtx.spQuery, 'file ', 'Alt+2 must set spQuery to "file "');
+assert.equal(recentsLoaded, 1, 'Alt+2 must load recent files');
+
+assert.equal(sendKey(0x33, 0x08000000).accepted, true, 'Alt+3 must be handled');
+assert.equal(keyTabCtx.spMode, 'actions', 'Alt+3 must switch to Actions tab');
+
+assert.equal(sendKey(0x34, 0x08000000).accepted, true, 'Alt+4 must be handled');
+assert.equal(keyTabCtx.spMode, 'clip', 'Alt+4 must switch to Clipboard tab');
+assert.equal(tabClipRefreshes, 1, 'Alt+4 must refresh Klipper clipboard history');
+
+// Plain "1" without Alt must NOT hijack typing
+const plainOne = sendKey(0x31, 0);
+assert.equal(plainOne.accepted, false, 'Plain digit 1 without Alt must not switch tabs');
+assert.equal(keyTabCtx.spMode, 'clip');
+
+// Sprint 3 (P1.1 Step 3): search-local files (PDFs/images/archives) appear when Baloo/Milou is off
+const localOpened = [];
+const localSpotCtx = vm.createContext({
+    I18n: { tr: s => s },
+    Quickshell: { env: k => (k === 'HOME' ? '/home/user' : ''), execDetached: () => {} },
+    PlasmaBackend: { service: args => localOpened.push(args) },
+    recentHits: [],
+    recentLoading: false,
+    folderSearchHits: [
+        { name: 'Tahoe-Design.pdf', path: '/home/user/Documents/Tahoe-Design.pdf', displayPath: '~/Documents/Tahoe-Design.pdf', isDir: false, kind: 'file', category: 'PDF Document' },
+        { name: 'tahoe-wallpaper.png', path: '/home/user/Pictures/tahoe-wallpaper.png', displayPath: '~/Pictures/tahoe-wallpaper.png', isDir: false, kind: 'file', category: 'Image' },
+        { name: 'tahoe-backup.tar.gz', path: '/home/user/Downloads/tahoe-backup.tar.gz', displayPath: '~/Downloads/tahoe-backup.tar.gz', isDir: false, kind: 'file', category: 'Archive' }
+    ],
+    folderSearchQuery: 'tahoe',
+    folderSearchLoading: false,
+    openPath: p => localOpened.push(['legacy-open', p]),
+    relTime: () => 'Just now'
+});
+localSpotCtx.root = localSpotCtx;
+vm.runInContext(
+    method('pathItem') + '\n' +
+    method('folderItemsForQuery') + '\n' +
+    method('mergeSpotlightResults'),
+    localSpotCtx
+);
+const localMerged = localSpotCtx.mergeSpotlightResults(
+    'tahoe', true, [], false, localSpotCtx.folderItemsForQuery('tahoe'), false
+);
+assert.equal(localMerged.length, 3, 'Local PDFs, images, and archives must appear even when Baloo/Milou returns empty');
+assert.equal(localMerged[0].title, 'Tahoe-Design.pdf');
+assert.equal(localMerged[0].glyph, 'doc');
+assert.ok(localMerged[0].sub.includes('PDF Document'));
+assert.equal(localMerged[1].glyph, 'photo');
+localMerged[0].run();
+assert.deepEqual(Array.from(localOpened[0]), ['open-path', '/home/user/Documents/Tahoe-Design.pdf']);
+// Deduplicate file already returned by Milou via file:// URL
+const dedupedLocal = localSpotCtx.mergeSpotlightResults(
+    'tahoe', true,
+    [{ title: 'Tahoe-Design.pdf', sub: '/home/user/Documents/Tahoe-Design.pdf', glyph: 'doc', fileUrl: 'file:///home/user/Documents/Tahoe-Design.pdf', run: () => {} }],
+    false, localSpotCtx.folderItemsForQuery('tahoe'), false
+);
+assert.equal(dedupedLocal.filter(it => it.title === 'Tahoe-Design.pdf').length, 1, 'Must deduplicate local file already returned by Milou');
+assert.ok(source.includes('"search-local"'), 'MacBar must invoke plasma_services search-local');
+
+// Sprint 3 (P1.1 Step 4): Always-on calc/conversions (SI + IEC data, temp, length, mass, vol, time)
+// + Quick Actions merged at top even when Milou is active + stale query execution guard
+const qaCalls = [];
+const copiedValues = [];
+const qaCtx = vm.createContext({
+    I18n: { tr: s => s },
+    Quickshell: {
+        env: k => (k === 'HOME' ? '/home/user' : ''),
+        execDetached: cmd => copiedValues.push(cmd)
+    },
+    PlasmaBackend: { service: args => qaCalls.push(['service', args]) },
+    recentHits: [],
+    recentLoading: false,
+    folderSearchHits: [],
+    folderSearchQuery: '',
+    folderSearchLoading: false,
+    openPath: p => qaCalls.push(['openPath', p]),
+    relTime: () => 'Just now',
+    startQuickTimer: (ms, label) => qaCalls.push(['timer', ms, label]),
+    setDndForDuration: ms => qaCalls.push(['dndDur', ms]),
+    setDndEnabled: on => qaCalls.push(['dnd', on]),
+    setAppearance: mode => qaCalls.push(['appearance', mode]),
+    setRadio: (kind, on) => qaCalls.push(['radio', kind, on]),
+    emptyTrash: () => qaCalls.push(['emptyTrash'])
+});
+qaCtx.root = qaCtx;
+vm.runInContext(
+    method('calcValue') + '\n' +
+    method('conversion') + '\n' +
+    method('parseQuickDurationMs') + '\n' +
+    method('quickActionItems') + '\n' +
+    method('instantSpotlightItems') + '\n' +
+    method('pathItem') + '\n' +
+    method('folderItemsForQuery') + '\n' +
+    method('mergeSpotlightResults'),
+    qaCtx
+);
+
+// Unit conversions: SI & IEC data, temp (C/F/K), length, mass, volume, time
+assert.equal(qaCtx.conversion('1 GiB to MiB').title, '1024 MiB');
+assert.equal(qaCtx.conversion('1 GB to MB').title, '1000 MB');
+assert.equal(qaCtx.conversion('2 KiB to B').title, '2048 B');
+assert.equal(qaCtx.conversion('100 c to f').title, '212 °F');
+assert.equal(qaCtx.conversion('0 c to k').title, '273.15 K');
+assert.equal(qaCtx.conversion('5 km to mi').title, '3.106856 mi');
+assert.equal(qaCtx.conversion('2 kg to lb').title, '4.409245 lb');
+assert.equal(qaCtx.conversion('1 gal to l').title, '3.78541 L');
+assert.equal(qaCtx.conversion('2 h to min').title, '120 min');
+assert.equal(qaCtx.conversion('3 days to h').title, '72 h');
+assert.equal(qaCtx.conversion('1 constructor to constructor'), null, 'Prototype keys must never match conversion units');
+// Negative copy values must pass "--" to wl-copy so leading dash is never parsed as a flag
+copiedValues.length = 0;
+qaCtx.conversion('0 k to c').run();
+assert.deepEqual(Array.from(copiedValues[0]), ['wl-copy', '--', '-273.15 °C']);
+copiedValues.length = 0;
+const negCalc = qaCtx.mergeSpotlightResults('5 - 12', true, [], false, [], false);
+assert.equal(negCalc[0].title, '-7');
+negCalc[0].run();
+assert.deepEqual(Array.from(copiedValues[0]), ['wl-copy', '--', '-7']);
+
+// Always merge calc & conversion at top even when Milou is active and returns results!
+const milouStub = [{ title: 'Some App', sub: 'Application', glyph: 'search', run: () => {} }];
+const calcTop = qaCtx.mergeSpotlightResults('24 * 7', true, milouStub, false, [], false);
+assert.equal(calcTop[0].title, '168', 'Calculator result must appear at top even when Milou is active');
+assert.equal(calcTop[1].title, 'Some App', 'Milou results must remain right below instant local result');
+
+const convTop = qaCtx.mergeSpotlightResults('1 GiB to MiB', true, milouStub, false, [], false);
+assert.equal(convTop[0].title, '1024 MiB', 'Unit conversion must appear at top even when Milou is active');
+
+// Quick Actions merged at top even when Milou is active
+for (const [q, expectedAction] of [
+    ['timer 10m', ['timer', 600000, '10m']],
+    ['dnd 1h', ['dndDur', 3600000]],
+    ['dark', ['appearance', 'dark']],
+    ['light', ['appearance', 'light']],
+    ['wifi on', ['radio', 'wifi', true]],
+    ['wifi off', ['radio', 'wifi', false]],
+    ['bt on', ['radio', 'bluetooth', true]],
+    ['bt off', ['radio', 'bluetooth', false]],
+    ['eject', ['service', ['eject']]],
+    ['empty trash', ['emptyTrash']]
+]) {
+    qaCalls.length = 0;
+    const res = qaCtx.mergeSpotlightResults(q, true, milouStub, false, [], false);
+    assert.ok(res.length >= 1, `Quick Action must match "${q}"`);
+    assert.equal(res[0].query, q, `Merged item must carry query stamp for "${q}"`);
+    res[0].run();
+    assert.deepEqual(JSON.parse(JSON.stringify(qaCalls[0])), expectedAction, `Quick Action "${q}" must trigger expected handler`);
+}
+
+// Stale query results must NEVER execute in spActivate!
+let executedStale = false;
+let executedFresh = false;
+const staleCtx = vm.createContext({
+    pop: 'spot',
+    spMode: 'home',
+    spQuery: 'dark',
+    armed: '',
+    spResults: [
+        { title: 'Stale item', query: 'old query', run() { executedStale = true; } },
+        { title: 'Fresh item', query: 'dark', run() { executedFresh = true; } }
+    ]
+});
+vm.runInContext(method('spActivate'), staleCtx);
+staleCtx.spActivate(0);
+assert.equal(executedStale, false, 'spActivate must refuse to execute stale query result');
+assert.equal(staleCtx.pop, 'spot', 'Spotlight must stay open when stale result is rejected');
+staleCtx.spActivate(1);
+assert.equal(executedFresh, true, 'spActivate must execute fresh matching query result');
+assert.equal(staleCtx.pop, '');
+
+
+
+
+
 
 

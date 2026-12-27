@@ -31,6 +31,18 @@ Item {
             if (manual !== value) error = "KDE could not save Do Not Disturb.";
         } catch (e) { error = "KDE could not change Do Not Disturb: " + e; }
     }
+    function setForDuration(durationMs) {
+        error = "";
+        var ms = Number(durationMs);
+        if (!isFinite(ms) || ms <= 0) { setManual(false); return; }
+        try {
+            settings.notificationsInhibitedUntil = new Date(Date.now() + ms);
+            settings.save();
+            settings.load();
+            refresh();
+            if (!manual) error = "KDE could not save timed Do Not Disturb.";
+        } catch (e) { error = "KDE could not change Do Not Disturb: " + e; }
+    }
     Timer { id: expiry; onTriggered: root.refresh() }
     Component.onCompleted: refresh()
 }

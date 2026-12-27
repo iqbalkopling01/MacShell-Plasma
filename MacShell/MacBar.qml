@@ -80,6 +80,8 @@ Scope {
     signal validationInspectCc()
     property var validationSpotState: ({})
     signal validationInspectSpot()
+    signal validationSpotTab(string tab)
+    signal validationSpotQuery(string query)
     IpcHandler {
         target: "validation"
         function popup(name: string): void {
@@ -90,6 +92,8 @@ Scope {
         function labels(): string { return JSON.stringify(root.validationLabels); }
         function ccState(): string { root.validationInspectCc(); return JSON.stringify(root.validationCcState); }
         function spotState(): string { root.validationInspectSpot(); return JSON.stringify(root.validationSpotState); }
+        function spotTab(tab: string): void { root.validationSpotTab(tab); }
+        function spotQuery(query: string): void { root.validationSpotQuery(query); }
         function layout(scale: real, font: string): void {
             root.validationScale = Math.max(0.75, Math.min(1.25, scale));
             root.validationFontFamily = ["", "Noto Sans", "DejaVu Sans"].indexOf(font) >= 0 ? font : "";
@@ -265,8 +269,9 @@ Scope {
     property string filesCmd: "xdg-open \"$HOME\""
     property string clipboardCmd: "macshell-plasma-service clipboard"
     property var appUsage: ({})               // launch counts, feeds the "Suggestions" row in Spotlight
-    property bool clipHistory: false           // keep a clipboard history for Spotlight → Clipboard (needs wl-clipboard + cliphist)
-    property bool clipAutoPaste: false         // after picking a clipboard entry / emoji, paste it into the focused app
+    property bool clipHistory: false           // legacy key (Klipper owns clipboard history natively on KDE Plasma)
+    property bool clipAutoPaste: false         // legacy key (unused: native app shortcuts paste)
+    property string clipRetention: "default"   // default (Keep Klipper Default) | 30m | 8h | 7d
     property var emojiRecent: []              // recently used emoji, newest first
     property string screenshotDir: ""         // where screenshots are saved ("" = the Desktop folder, so they show up as icons)
     property bool screenshotDesktop: true     // save screenshots on the Desktop (they show up as icons); off = use screenshotDir
@@ -312,7 +317,7 @@ Scope {
         "barStyle", "barGlass", "glassRendererMode", "glassVariant", "tahoeBarMig", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
         "showSeconds", "showBatteryPercent", "showTray", "showSearch",
         "spotlightEnabled", "reduceMotion", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "terminal", "launcher",
-        "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "emojiRecent", "screenshotDir", "screenshotDesktop", "screenshotSave", "screenshotClipboard", "screenshotNotify", "nightTemp", "ccControls", "ccPos", "ccSizes", "ccMigRec", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
+        "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "clipRetention", "emojiRecent", "screenshotDir", "screenshotDesktop", "screenshotSave", "screenshotClipboard", "screenshotNotify", "nightTemp", "ccControls", "ccPos", "ccSizes", "ccMigRec", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
         "lockClockStyle", "switcherStyle", "lockClockFont", "lockClockWeight", "lockClockMaterial", "lockClockIntensity", "lockClockTint", "lockClockDate", "autoContrast", "wallpaperAppearance", "wpPairLight", "wpPairDark",
         "nightOn", "keepAwake",
         "kbRepeatRate", "kbRepeatDelay", "mouseSens", "mouseNatural", "tpNatural", "tpTap", "tpDwt", "tpScroll"]
@@ -3006,10 +3011,12 @@ Scope {
         property string activeQuery: ""
         stdout: StdioCollector { onStreamFinished: {
             try {
+                if (folderSearchProc.activeQuery !== root.pendingFolderQuery) return;
                 var r = JSON.parse(text);
-                if (r && r.ok && Array.isArray(r.folders)) {
+                var hits = (r && r.ok) ? (Array.isArray(r.items) ? r.items : (Array.isArray(r.folders) ? r.folders : null)) : null;
+                if (hits) {
                     root.folderSearchQuery = String(r.query || folderSearchProc.activeQuery || "").toLowerCase();
-                    root.folderSearchHits = r.folders;
+                    root.folderSearchHits = hits;
                 }
             } catch (err) { }
         } }
@@ -3040,7 +3047,7 @@ Scope {
         if (folderSearchProc.running) return;
         folderSearchProc.activeQuery = q;
         folderSearchLoading = true;
-        folderSearchProc.command = [PlasmaBackend.serviceExecutable, "search-folders", q, "--limit", "10"];
+        folderSearchProc.command = [PlasmaBackend.serviceExecutable, "search-local", "--kind", "all", "--limit", "14", "--", q];
         folderSearchProc.running = true;
     }
     // folders open in the file manager, AppImages are made executable and started, everything else goes to its default app
@@ -3063,6 +3070,20 @@ Scope {
     readonly property bool dndExternallyManaged: nativeDnd.externallyManaged
     readonly property string dndStatus: nativeDnd.statusText
     function toggleDnd() { nativeDnd.toggle(); }
+    function setDndEnabled(on) { nativeDnd.setManual(on === true); }
+    function setDndForDuration(ms) { nativeDnd.setForDuration(ms); }
+    function startQuickTimer(ms, label) {
+        if (root.clockAppEnabled && hub && hub.clock && typeof hub.clock.startTimer === "function") {
+            hub.clock.startTimer(ms, label || "");
+            if (typeof hub.clock.open === "function") hub.clock.open("timers");
+        } else {
+            Quickshell.execDetached(["notify-send", "-a", "MacShell Plasma", I18n.tr("Timer unavailable"), I18n.tr("Enable the Clock app to start timers from Spotlight.")]);
+        }
+    }
+    function emptyTrash() {
+        if (hub && hub.dock && typeof hub.dock.emptyTrash === "function") hub.dock.emptyTrash();
+        else PlasmaBackend.service(["empty-trash"]);
+    }
     property bool nightOn: false
     property bool nightAvailable: false
     property bool nightRunning: false
@@ -3181,7 +3202,6 @@ Scope {
         else spotRequest++;                       // every bar window listens and the focused screen opens Spotlight
     }
     function spotOpen(mode) {
-        if (mode === "clip") { nativeClipboardDelay.restart(); return; }
         if (!spotlightEnabled) return;
         spotWant = mode;
         spotRequest++;
@@ -3215,11 +3235,14 @@ Scope {
     }
 
     // ═════════════ CLIPBOARD HISTORY + EMOJI (Spotlight panels) ═════════════
-    // History comes from cliphist; its `wl-paste --watch` watchers are started here (unless you already run them), and every
-    // new entry also gets a timestamp in ~/.cache/macshell-plasma/bar/clip-times so the list can say "Copied 4:11 pm".
-    property string clipState: "unknown"      // unknown | ok | external | missing
-    property var clipEntries: []              // newest first
+    // Clipboard history is owned natively by KDE Klipper (org.kde.klipper /klipper).
+    // MacShell never runs a second clipboard daemon or wl-paste watcher.
+    property string clipState: "native"       // native | unavailable
+    property string clipError: ""
+    property var clipEntries: []              // newest first, from Klipper D-Bus
     property bool clipLoading: false
+    property bool clipPruneNext: false
+    property bool clipRefreshPending: false
     readonly property string clipDir: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/macshell-plasma/bar"
     // the system's default colour emoji font (asked from fontconfig); Noto Color Emoji until that answers
     property string emojiFont: "Noto Color Emoji"
@@ -3234,61 +3257,77 @@ Scope {
         }
     }
 
-    readonly property string clipStoreCmd: "cliphist store; id=$(cliphist list | head -n1 | cut -f1); t=\"${XDG_CACHE_HOME:-$HOME/.cache}/macshell-plasma/bar/clip-times\"; "
-        + "[ -n \"$id\" ] && [ \"$id\" != \"$(tail -n1 \"$t\" 2>/dev/null | cut -f1)\" ] && printf '%s\\t%s\\n' \"$id\" \"$(date +%s)\" >> \"$t\""
-    readonly property string clipListCmd: [
-        "if ! command -v cliphist >/dev/null 2>&1; then echo '@@MISSING@@'; exit 0; fi",
-        "d=\"${XDG_CACHE_HOME:-$HOME/.cache}/macshell-plasma/bar\"; mkdir -p \"$d/clip\"; t=\"$d/clip-times\"; touch \"$t\"",
-        "l=$(mktemp); cliphist list 2>/dev/null | head -n 300 > \"$l\"",
-        "awk -F'\\t' -v now=\"$(date +%s)\" 'FILENAME==ARGV[1]{s[$1]=1;next} !($1 in s){print $1\"\\t\"now}' \"$t\" \"$l\" >> \"$t\"",
-        "tail -n 3000 \"$t\" > \"$t.tmp\" && mv \"$t.tmp\" \"$t\"",
-        "awk -F'\\t' '$2 ~ /^\\[\\[ binary data/ {print $1}' \"$l\" | head -n 30 | while read -r id; do [ -s \"$d/clip/$id.img\" ] || cliphist decode \"$id\" > \"$d/clip/$id.img\" 2>/dev/null; done",
-        "find \"$d/clip\" -type f -mtime +3 -delete 2>/dev/null",
-        "cat \"$l\"; echo '@@TIMES@@'; cat \"$t\"; rm -f \"$l\""
-    ].join("\n")
-
     function clipStart() {
-        clipWatchText.running = false;
-        clipWatchImg.running = false;
         clipState = "native";
+        clipError = "";
     }
     onSettingsReadyChanged: { clipStart(); emojiEnsure(); }
     onClipHistoryChanged: clipStart()
-    Process {
-        id: clipProbe
-        command: ["sh", "-c",
-            "if ! command -v wl-paste >/dev/null 2>&1 || ! command -v cliphist >/dev/null 2>&1; then echo missing; exit 0; fi; "
-            + "mkdir -p \"${XDG_CACHE_HOME:-$HOME/.cache}/macshell-plasma/bar/clip\"; "
-            // look at real wl-paste processes only (`pgrep -f` also matched this very shell, so it always answered "external"
-            // and the watchers below never started)
-            + "ext=0; for p in $(pgrep -x wl-paste 2>/dev/null); do "
-            + "if tr '\\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q cliphist; then ext=1; fi; done; "
-            + "if [ $ext = 1 ]; then echo external; else echo ok; fi"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.clipState = text.trim();
-                if (root.clipState === "ok") { clipWatchText.running = true; clipWatchImg.running = true; }
-            }
-        }
-    }
-    Process { id: clipWatchText; command: ["wl-paste", "--type", "text", "--watch", "sh", "-c", root.clipStoreCmd, "sh"] }
-    Process { id: clipWatchImg; command: ["wl-paste", "--type", "image", "--watch", "sh", "-c", root.clipStoreCmd, "sh"] }
 
-    function clipRefresh() {
-        if (clipLoading) return;
+    function clipRetentionLabel(mode) {
+        var m = String(mode || root.clipRetention || "default");
+        if (m === "30m") return I18n.tr("30 min");
+        if (m === "8h") return I18n.tr("8 hours");
+        if (m === "7d") return I18n.tr("7 days");
+        return I18n.tr("Klipper");
+    }
+    function clipSetRetention(mode) {
+        var valid = ["default", "30m", "8h", "7d"];
+        if (valid.indexOf(mode) < 0) return;
+        clipRetention = mode;
+        clipRefresh(mode !== "default");
+    }
+    function clipRefresh(prune) {
+        if (prune === true) clipPruneNext = true;
+        if (clipListProc.running) { clipRefreshPending = true; return; }
+        clipRefreshPending = false;
+        var args = [PlasmaBackend.serviceExecutable, "clipboard", "list", "--limit", "50", "--retention", clipRetention];
+        if (clipPruneNext && clipRetention !== "default") args.push("--prune");
+        clipPruneNext = false;
         clipLoading = true;
+        clipListProc.command = args;
         clipListProc.running = true;
     }
     Process {
         id: clipListProc
-        command: ["sh", "-c", root.clipListCmd]
         stdout: StdioCollector {
             onStreamFinished: {
                 root.clipLoading = false;
-                if (text.indexOf("@@MISSING@@") === 0) { root.clipState = "missing"; root.clipEntries = []; return; }
-                root.clipEntries = root.clipParse(text);
+                try {
+                    var res = JSON.parse(text);
+                    if (!res || !res.ok) {
+                        root.clipState = "unavailable";
+                        root.clipError = (res && res.error) ? String(res.error) : I18n.tr("Klipper clipboard service is unavailable");
+                        root.clipEntries = [];
+                        return;
+                    }
+                    root.clipState = "native";
+                    root.clipError = "";
+                    root.clipEntries = root.clipParseKlipper(res.items || []);
+                } catch (e) {
+                    root.clipState = "unavailable";
+                    root.clipError = I18n.tr("Could not read Klipper clipboard history");
+                    root.clipEntries = [];
+                }
             }
         }
+        onExited: {
+            root.clipLoading = false;
+            if (root.clipRefreshPending || root.clipPruneNext) root.clipRefresh(false);
+        }
+    }
+    Process {
+        id: clipActionProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var res = JSON.parse(text);
+                    if (res && !res.ok && res.error) root.clipError = String(res.error);
+                    else if (res && res.ok) root.clipError = "";
+                } catch (e) {}
+            }
+        }
+        onExited: root.clipRefresh(false)
     }
     function clipWhen(ts) {
         if (!ts) return "";
@@ -3300,39 +3339,65 @@ Scope {
         if (day === today - 86400000) return "Copied Yesterday, " + tm;
         return I18n.tr("Copied ") + I18n.locale().toString(d, "d MMM") + ", " + tm;
     }
-    function clipEntry(id, txt, ts) {
-        var en = { id: id, text: txt, kind: "text", title: txt, label: I18n.tr("Text"), host: "", thumb: "", color: "" };
-        var m = /^\[\[ binary data ([\d.]+ \w+) (\w+) (\d+x\d+) \]\]$/.exec(txt);
-        if (m) {
-            en.kind = "image";
-            en.title = "Image " + m[3].replace("x", "\u00D7");
-            en.label = "Image \u2022 " + m[2].toUpperCase() + " \u2022 " + m[1];
-            en.thumb = "file://" + clipDir + "/clip/" + id + ".img";
-        } else if (/^(https?|ftp):\/\/\S+$/i.test(txt) || /^www\.\S+\.\S+$/i.test(txt)) {
+    function normalizeQtColor(raw) {
+        var s = String(raw || "").trim();
+        var hm = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(s);
+        if (hm) {
+            var h = hm[1];
+            // CSS 8-digit hex is #RRGGBBAA; Qt QColor expects #AARRGGBB.
+            if (h.length === 8) return "#" + h.substring(6, 8) + h.substring(0, 6);
+            return "#" + h;
+        }
+        var rm = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(0|1|0?\.\d+|1\.0+))?\s*\)$/i.exec(s);
+        if (!rm) return "";
+        var r = parseInt(rm[1], 10), g = parseInt(rm[2], 10), b = parseInt(rm[3], 10);
+        if (r > 255 || g > 255 || b > 255) return "";
+        var a = rm[4] !== undefined ? Number(rm[4]) : 1;
+        if (!isFinite(a) || a < 0 || a > 1) return "";
+        function hex2(n) { var t = Math.round(n).toString(16); return t.length < 2 ? "0" + t : t; }
+        if (rm[4] !== undefined && a < 1) return "#" + hex2(a * 255) + hex2(r) + hex2(g) + hex2(b);
+        return "#" + hex2(r) + hex2(g) + hex2(b);
+    }
+    function clipEntry(id, txt, ts, hash, idx) {
+        var raw = String(txt || "");
+        var trimmed = raw.trim();
+        var single = trimmed.replace(/\s+/g, " ");
+        var en = {
+            id: String(id),
+            index: (idx !== undefined && idx !== null) ? Number(idx) : Number(id),
+            hash: String(hash || ""),
+            text: raw,
+            kind: "text",
+            title: single || raw,
+            label: I18n.tr("Text"),
+            host: "",
+            thumb: "",
+            color: ""
+        };
+        if (/^(https?|ftp):\/\/\S+$/i.test(trimmed) || /^www\.\S+\.\S+$/i.test(trimmed)) {
             en.kind = "url";
-            en.host = txt.replace(/^[a-z]+:\/\//i, "").split(/[\/?#]/)[0];
+            en.host = trimmed.replace(/^[a-z]+:\/\//i, "").split(/[\/?#]/)[0];
             en.label = "URL \u2022 " + en.host;
-        } else if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(txt)) {
-            en.kind = "color";
-            en.color = txt;
-            en.label = "Color";
+        } else {
+            var qColor = normalizeQtColor(trimmed);
+            if (qColor !== "") {
+                en.kind = "color";
+                en.color = qColor;
+                en.label = I18n.tr("Color");
+            }
         }
         var w = clipWhen(ts);
         en.sub = en.label + (w !== "" ? " \u2022 " + w : "");
         return en;
     }
-    function clipParse(out) {
-        var parts = out.split("@@TIMES@@\n");
-        var lines = parts[0].split("\n"), tl = (parts[1] || "").split("\n"), times = {}, res = [], i;
-        for (i = 0; i < tl.length; i++) {
-            var p = tl[i].split("\t");
-            if (p.length >= 2) times[p[0]] = parseInt(p[1]);
-        }
-        for (i = 0; i < lines.length; i++) {
-            var tab = lines[i].indexOf("\t");
-            if (tab < 1) continue;
-            var id = lines[i].substring(0, tab);
-            res.push(clipEntry(id, lines[i].substring(tab + 1), times[id] || 0));
+    function clipParseKlipper(items) {
+        var res = [];
+        if (!Array.isArray(items)) return res;
+        for (var i = 0; i < items.length; i++) {
+            var it = items[i];
+            if (!it || typeof it.text !== "string" || it.text === "") continue;
+            var idx = (it.index !== undefined && it.index !== null) ? Number(it.index) : i;
+            res.push(clipEntry(String(it.hash || idx), it.text, Number(it.timestamp || 0), String(it.hash || ""), idx));
         }
         return res;
     }
@@ -3352,30 +3417,36 @@ Scope {
         return out;
     }
     function clipPick(en, paste) {
-        var id = parseInt(en.id);
-        if (isNaN(id)) return;
-        sh("cliphist decode " + id + " | wl-copy");
-
+        if (!en) return;
+        var idx = Number(en.index);
+        if (!isFinite(idx) || idx < 0) return;
+        var args = ["clipboard", "copy", "--index", String(Math.floor(idx))];
+        if (en.hash) args.push("--hash", String(en.hash));
+        PlasmaBackend.service(args);
     }
-    // a clipboard entry dropped on the desktop: open it (image → viewer, URL → browser, text → editor)
+    // a clipboard entry dropped on the desktop: open URL directly or save text to a temporary file
     function clipOpen(en) {
-        var id = parseInt(en.id);
-        if (isNaN(id)) return;
-        if (en.kind === "url") { Quickshell.execDetached(["xdg-open", /^www\./i.test(en.text) ? "https://" + en.text : en.text]); return; }
-        var ext = en.kind === "image" ? (/(png|jpe?g|webp|gif|bmp)/i.exec(en.label) || ["png"])[0].toLowerCase() : "txt";
-        Quickshell.execDetached(["sh", "-c", 'd="${XDG_RUNTIME_DIR:-/tmp}/macshell-clip"; mkdir -p "$d"; f="$d/clip-$1.$2"; cliphist decode "$1" > "$f" && exec xdg-open "$f"',
-                                 "sh", String(id), ext]);
+        if (!en || !en.text) return;
+        if (en.kind === "url") {
+            var url = en.text.trim();
+            Quickshell.execDetached(["xdg-open", /^www\./i.test(url) ? "https://" + url : url]);
+            return;
+        }
+        root.clipPick(en, false);
     }
     function clipDelete(en) {
-        if (!en) return;
-        var id = parseInt(en.id);
-        if (isNaN(id)) return;
-        clipEntries = clipEntries.filter(function (x) { return x.id !== en.id; });
-        sh("printf '%s\\t\\n' " + id + " | cliphist delete; rm -f \"${XDG_CACHE_HOME:-$HOME/.cache}/macshell-plasma/bar/clip/" + id + ".img\"");
+        if (!en || clipActionProc.running) return;
+        var idx = Number(en.index);
+        if (!isFinite(idx) || idx < 0) return;
+        var args = [PlasmaBackend.serviceExecutable, "clipboard", "delete", "--index", String(Math.floor(idx))];
+        if (en.hash) args.push("--hash", String(en.hash));
+        clipActionProc.command = args;
+        clipActionProc.running = true;
     }
     function clipClear() {
-        clipEntries = [];
-        sh("cliphist wipe; rm -f \"${XDG_CACHE_HOME:-$HOME/.cache}/macshell-plasma/bar/clip-times\" \"${XDG_CACHE_HOME:-$HOME/.cache}/macshell-plasma/bar/clip/\"*");
+        if (clipActionProc.running) return;
+        clipActionProc.command = [PlasmaBackend.serviceExecutable, "clipboard", "clear"];
+        clipActionProc.running = true;
     }
     // paste into the app that had focus before Spotlight (terminals paste with Ctrl+Shift+V)
     property var pasteFn: null
@@ -3600,6 +3671,12 @@ Scope {
         var all = [
             { title: I18n.tr("Lock Screen"), glyph: "lock", run: function () { root.lockScreen(); } },
             { title: I18n.tr("Sleep"), glyph: "moon", run: function () { root.sleepMachine(); } },
+            { title: I18n.tr("Switch to Dark Mode"), glyph: "moon", run: function () { root.setAppearance("dark"); } },
+            { title: I18n.tr("Switch to Light Mode"), glyph: "sun", run: function () { root.setAppearance("light"); } },
+            { title: I18n.tr("Do Not Disturb for 1 Hour"), glyph: "moon", run: function () { root.setDndForDuration(3600000); } },
+            { title: I18n.tr("Start 10m Timer"), glyph: "bell", run: function () { root.startQuickTimer(600000, "10m"); } },
+            { title: I18n.tr("Eject Removable Drives"), glyph: "folder", run: function () { PlasmaBackend.service(["eject"]); } },
+            { title: I18n.tr("Empty Trash"), glyph: "close", confirm: true, run: function () { root.emptyTrash(); } },
             { title: I18n.tr("System Settings\u2026"), glyph: "gear", run: function () { openSettings(); } },
             { title: I18n.tr("Log Out"), glyph: "logout", confirm: true, run: function () { root.logOut(); } },
             { title: I18n.tr("Restart"), glyph: "restart", confirm: true, run: function () { PlasmaBackend.service(["session", "reboot"]); } },
@@ -3624,14 +3701,177 @@ Scope {
         try { var v=sum(); ws(); return i===t.length && isFinite(v) ? v : null; } catch(e){ return null; }
     }
     function conversion(q) {
-        var m=(q||"").trim().match(/^(-?\d+(?:\.\d+)?)\s*([a-z°]+)\s+(?:to|in)\s+([a-z°]+)$/i); if(!m)return null;
-        var val=Number(m[1]), a=m[2].toLowerCase(), b=m[3].toLowerCase();
-        var units={mm:["len",.001],cm:["len",.01],m:["len",1],km:["len",1000],in:["len",.0254],ft:["len",.3048],mi:["len",1609.344],g:["mass",.001],kg:["mass",1],lb:["mass",.45359237],oz:["mass",.0283495],ml:["vol",.001],l:["vol",1],gal:["vol",3.78541],ms:["time",.001],s:["time",1],min:["time",60],h:["time",3600],c:["temp",1],"°c":["temp",1],f:["temp",1],"°f":["temp",1]};
-        if(!units[a]||!units[b]||units[a][0]!==units[b][0])return null;
+        var m = String(q || "").trim().match(/^(-?\d+(?:\.\d+)?)\s*([a-z°]+)\s+(?:to|in)\s+([a-z°]+)$/i);
+        if (!m) return null;
+        var val = Number(m[1]), a = m[2].toLowerCase(), b = m[3].toLowerCase();
+        var units = {
+            // Length (base: meter)
+            mm: ["len", 0.001, "mm"], cm: ["len", 0.01, "cm"], m: ["len", 1, "m"], km: ["len", 1000, "km"],
+            "in": ["len", 0.0254, "in"], inch: ["len", 0.0254, "in"], inches: ["len", 0.0254, "in"],
+            ft: ["len", 0.3048, "ft"], foot: ["len", 0.3048, "ft"], feet: ["len", 0.3048, "ft"],
+            yd: ["len", 0.9144, "yd"], yard: ["len", 0.9144, "yd"], yards: ["len", 0.9144, "yd"],
+            mi: ["len", 1609.344, "mi"], mile: ["len", 1609.344, "mi"], miles: ["len", 1609.344, "mi"],
+            // Mass (base: kilogram)
+            mg: ["mass", 1e-6, "mg"], g: ["mass", 0.001, "g"], kg: ["mass", 1, "kg"],
+            t: ["mass", 1000, "t"], tonne: ["mass", 1000, "t"],
+            lb: ["mass", 0.45359237, "lb"], lbs: ["mass", 0.45359237, "lb"], oz: ["mass", 0.028349523125, "oz"],
+            // Volume (base: liter)
+            ml: ["vol", 0.001, "mL"], cl: ["vol", 0.01, "cL"], dl: ["vol", 0.1, "dL"],
+            l: ["vol", 1, "L"], liter: ["vol", 1, "L"], liters: ["vol", 1, "L"], litre: ["vol", 1, "L"], litres: ["vol", 1, "L"],
+            tsp: ["vol", 0.00492892, "tsp"], tbsp: ["vol", 0.0147868, "tbsp"],
+            floz: ["vol", 0.0295735, "fl oz"], cup: ["vol", 0.236588, "cup"], cups: ["vol", 0.236588, "cup"],
+            pt: ["vol", 0.473176, "pt"], pint: ["vol", 0.473176, "pt"],
+            qt: ["vol", 0.946353, "qt"], quart: ["vol", 0.946353, "qt"],
+            gal: ["vol", 3.78541, "gal"], gallon: ["vol", 3.78541, "gal"], gallons: ["vol", 3.78541, "gal"],
+            // Data (base: byte; SI decimal + IEC binary)
+            b: ["data", 1, "B"], byte: ["data", 1, "B"], bytes: ["data", 1, "B"],
+            kb: ["data", 1e3, "KB"], mb: ["data", 1e6, "MB"], gb: ["data", 1e9, "GB"], tb: ["data", 1e12, "TB"],
+            kib: ["data", 1024, "KiB"], mib: ["data", 1048576, "MiB"], gib: ["data", 1073741824, "GiB"], tib: ["data", 1099511627776, "TiB"],
+            // Time (base: second)
+            ms: ["time", 0.001, "ms"],
+            s: ["time", 1, "s"], sec: ["time", 1, "s"], secs: ["time", 1, "s"], second: ["time", 1, "s"], seconds: ["time", 1, "s"],
+            min: ["time", 60, "min"], mins: ["time", 60, "min"], minute: ["time", 60, "min"], minutes: ["time", 60, "min"],
+            h: ["time", 3600, "h"], hr: ["time", 3600, "h"], hrs: ["time", 3600, "h"], hour: ["time", 3600, "h"], hours: ["time", 3600, "h"],
+            d: ["time", 86400, "d"], day: ["time", 86400, "d"], days: ["time", 86400, "d"],
+            wk: ["time", 604800, "wk"], week: ["time", 604800, "wk"], weeks: ["time", 604800, "wk"],
+            // Temperature
+            c: ["temp", "c", "\u00b0C"], "\u00b0c": ["temp", "c", "\u00b0C"], celsius: ["temp", "c", "\u00b0C"],
+            f: ["temp", "f", "\u00b0F"], "\u00b0f": ["temp", "f", "\u00b0F"], fahrenheit: ["temp", "f", "\u00b0F"],
+            k: ["temp", "k", "K"], kelvin: ["temp", "k", "K"]
+        };
+        if (!Object.prototype.hasOwnProperty.call(units, a) || !Object.prototype.hasOwnProperty.call(units, b) || units[a][0] !== units[b][0]) return null;
         var result;
-        if(units[a][0]==="temp") result=(a==="f"||a==="°f")?(val-32)*5/9:val, result=(b==="f"||b==="°f")?result*9/5+32:result;
-        else result=val*units[a][1]/units[b][1];
-        return {title:Number(result.toPrecision(7))+" "+b,sub:I18n.tr("Unit conversion"),glyph:"link",run:function(){Quickshell.execDetached(["wl-copy",String(result)]);}};
+        if (units[a][0] === "temp") {
+            var cVal = units[a][1] === "f" ? (val - 32) * 5 / 9 : (units[a][1] === "k" ? val - 273.15 : val);
+            result = units[b][1] === "f" ? cVal * 9 / 5 + 32 : (units[b][1] === "k" ? cVal + 273.15 : cVal);
+        } else {
+            result = val * units[a][1] / units[b][1];
+        }
+        var formatted = String(Number(result.toPrecision(7)));
+        var unitLabel = units[b][2];
+        return {
+            title: formatted + " " + unitLabel,
+            sub: I18n.tr("Unit conversion \u00b7 Return to copy"),
+            glyph: "link",
+            run: function () { Quickshell.execDetached(["wl-copy", "--", formatted + " " + unitLabel]); }
+        };
+    }
+    function parseQuickDurationMs(raw) {
+        var s = String(raw || "").trim().toLowerCase();
+        if (!s) return 0;
+        if (/^\d+$/.test(s)) {
+            var mins = parseInt(s, 10);
+            return (mins >= 1 && mins <= 1440) ? mins * 60000 : 0;
+        }
+        var total = 0, matched = false;
+        var re = /(\d+)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b/g;
+        var consumed = s.replace(re, function (_, num, unit) {
+            matched = true;
+            var n = parseInt(num, 10);
+            if (unit.charAt(0) === "h") total += n * 3600000;
+            else if (unit.charAt(0) === "m") total += n * 60000;
+            else total += n * 1000;
+            return "";
+        }).trim();
+        if (!matched || consumed !== "" || total < 1000 || total > 86400000) return 0;
+        return total;
+    }
+    function quickActionItems(q) {
+        var s = String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
+        if (!s) return [];
+        var out = [];
+        var tm = s.match(/^timer(?:\s+(.+))?$/);
+        if (tm) {
+            var tRaw = (tm[1] || "10m").trim();
+            var tMs = root.parseQuickDurationMs(tRaw);
+            if (tMs > 0) {
+                var tLabel = tm[1] ? tRaw.replace(/\s+/g, "") : "10m";
+                out.push({
+                    title: I18n.tr("Start ") + tLabel + I18n.tr(" Timer"),
+                    sub: I18n.tr("Quick Action \u00b7 Clock"),
+                    glyph: "bell",
+                    run: (function (ms, lbl) { return function () { root.startQuickTimer(ms, lbl); }; })(tMs, tLabel)
+                });
+            }
+        }
+        var dm = s.match(/^(?:dnd|do not disturb)(?:\s+(.+))?$/);
+        if (dm) {
+            var dArg = (dm[1] || "").trim();
+            if (dArg === "off") {
+                out.push({ title: I18n.tr("Turn Off Do Not Disturb"), sub: I18n.tr("Quick Action \u00b7 Focus"), glyph: "moon",
+                    run: function () { root.setDndEnabled(false); } });
+            } else if (dArg === "" || dArg === "on") {
+                out.push({ title: I18n.tr("Turn On Do Not Disturb"), sub: I18n.tr("Quick Action \u00b7 Focus"), glyph: "moon",
+                    run: function () { root.setDndEnabled(true); } });
+            } else {
+                var dMs = root.parseQuickDurationMs(dArg);
+                if (dMs > 0) {
+                    var dLabel = dArg.replace(/\s+/g, "");
+                    out.push({
+                        title: I18n.tr("Do Not Disturb for ") + dLabel,
+                        sub: I18n.tr("Quick Action \u00b7 Focus"),
+                        glyph: "moon",
+                        run: (function (ms) { return function () { root.setDndForDuration(ms); }; })(dMs)
+                    });
+                }
+            }
+        }
+        if (s === "dark" || s === "dark mode") {
+            out.push({ title: I18n.tr("Switch to Dark Mode"), sub: I18n.tr("Quick Action \u00b7 Appearance"), glyph: "moon",
+                run: function () { root.setAppearance("dark"); } });
+        } else if (s === "light" || s === "light mode") {
+            out.push({ title: I18n.tr("Switch to Light Mode"), sub: I18n.tr("Quick Action \u00b7 Appearance"), glyph: "sun",
+                run: function () { root.setAppearance("light"); } });
+        }
+        var wm = s.match(/^wi-?fi\s+(on|off)$/);
+        if (wm) {
+            var wOn = wm[1] === "on";
+            out.push({ title: wOn ? I18n.tr("Turn Wi-Fi On") : I18n.tr("Turn Wi-Fi Off"), sub: I18n.tr("Quick Action \u00b7 Connectivity"), glyph: "wifi",
+                run: (function (on) { return function () { root.setRadio("wifi", on); }; })(wOn) });
+        }
+        var bm = s.match(/^(?:bt|bluetooth)\s+(on|off)$/);
+        if (bm) {
+            var bOn = bm[1] === "on";
+            out.push({ title: bOn ? I18n.tr("Turn Bluetooth On") : I18n.tr("Turn Bluetooth Off"), sub: I18n.tr("Quick Action \u00b7 Connectivity"), glyph: "bluetooth",
+                run: (function (on) { return function () { root.setRadio("bluetooth", on); }; })(bOn) });
+        }
+        if (s === "eject" || s === "eject all" || s === "eject drives") {
+            out.push({ title: I18n.tr("Eject Removable Drives"), sub: I18n.tr("Quick Action \u00b7 Storage"), glyph: "folder",
+                run: function () { PlasmaBackend.service(["eject"]); } });
+        }
+        if (s === "empty trash") {
+            out.push({ title: I18n.tr("Empty Trash"), sub: I18n.tr("Quick Action \u00b7 Trash"), glyph: "close", confirm: true,
+                run: function () { root.emptyTrash(); } });
+        }
+        return out;
+    }
+    function instantSpotlightItems(rawQuery) {
+        var q = String(rawQuery || "").trim();
+        if (!q) return [];
+        var out = [];
+        var cv = root.conversion(q);
+        if (cv) {
+            out.push(cv);
+        } else {
+            var expr = q.replace(/^=\s*/, "");
+            var isDateLike = /^\d{4}-\d{1,2}-\d{1,2}$/.test(expr);
+            var hasOp = q.charAt(0) === "=" || /[+*/%xX×÷()]/.test(q) || (!isDateLike && /\d\s*-\s*\d/.test(expr));
+            if (hasOp) {
+                var v = root.calcValue(expr);
+                if (v !== null) {
+                    var formatted = String(Number(v.toPrecision(10)));
+                    out.push({
+                        title: formatted,
+                        sub: I18n.tr("Calculator \u00b7 Return to copy"),
+                        glyph: "search",
+                        run: (function (valStr) { return function () { Quickshell.execDetached(["wl-copy", "--", valStr]); }; })(formatted)
+                    });
+                }
+            }
+        }
+        var qa = root.quickActionItems(q);
+        for (var i = 0; i < qa.length; i++) out.push(qa[i]);
+        return out;
     }
     function windowItems(q) {
         var out = [], query = (q || "").trim().toLowerCase();
@@ -3647,13 +3887,15 @@ Scope {
         }
         return out;
     }
-    function pathItem(path, isDir, subPrefix) {
+    function pathItem(path, isDir, subPrefix, category) {
         var home = Quickshell.env("HOME") || "";
         var shown = (home && path.indexOf(home + "/") === 0) ? "~" + path.substring(home.length) : path;
+        var glyph = isDir ? "folder" : (category === "Image" ? "photo" : "doc");
         return { title: path.substring(path.lastIndexOf("/") + 1) || path, sub: (subPrefix ? subPrefix + " \u00b7 " : "") + shown, path: true,
+                 itemPath: path,
                  folderPath: isDir ? path : "",
-                 glyph: isDir ? "folder" : "doc",
-                 run: (function (p, dir) { return function () { if (dir) PlasmaBackend.service(["open-location", p]); else root.openPath(p); }; })(path, isDir) };
+                 glyph: glyph,
+                 run: (function (p, dir) { return function () { if (dir) PlasmaBackend.service(["open-location", p]); else PlasmaBackend.service(["open-path", p]); }; })(path, isDir) };
     }
     function folderItemsForQuery(rawQuery) {
         var cleaned = String(rawQuery || "").trim().replace(/^(file|find)\s+/i, "").trim().toLowerCase();
@@ -3669,22 +3911,45 @@ Scope {
                 if (hay.indexOf(tokens[ti]) < 0) { matchAll = false; break; }
             }
             if (!matchAll) continue;
-            out.push(root.pathItem(String(h.path), true, I18n.tr("Folder")));
+            var isDir = h.isDir !== false && h.kind !== "file";
+            var category = String(h.category || (isDir ? "Folder" : "File"));
+            out.push(root.pathItem(String(h.path), isDir, I18n.tr(category), category));
         }
         return out;
     }
     function mergeSpotlightResults(rawQuery, nativeAvailable, nativeResults, nativeQuerying, folderItems, folderLoading) {
         var q = String(rawQuery || "").trim();
         if (!q) return [];
-        if (/^(file|find)\s*$/i.test(rawQuery)) return root.homeItems(rawQuery + " ");
+        function stamp(list) {
+            var out = [];
+            for (var si = 0; si < list.length; si++) {
+                var item = list[si];
+                if (!item) continue;
+                var copy = {};
+                for (var sk in item) copy[sk] = item[sk];
+                if (copy.query === undefined) copy.query = q;
+                out.push(copy);
+            }
+            return out;
+        }
+        if (/^(file|find)\s*$/i.test(rawQuery)) return stamp(root.homeItems(rawQuery + " "));
         var filesOnly = /^(file|find)\s+/i.test(rawQuery);
         var folders = Array.isArray(folderItems) ? folderItems : [];
+        var instantTop = (!filesOnly && typeof root.instantSpotlightItems === "function") ? root.instantSpotlightItems(q) : [];
         if (!nativeAvailable) {
-            if (filesOnly && folders.length > 0) return folders.slice(0, 20);
+            if (filesOnly && folders.length > 0) return stamp(folders.slice(0, 20));
             var base = root.homeItems(rawQuery);
-            if (folders.length === 0) return base;
-            var insertAt = Math.min(base.length, 2);
-            return base.slice(0, insertAt).concat(folders.slice(0, 4)).concat(base.slice(insertAt)).slice(0, 10);
+            var combined = instantTop.slice();
+            for (var bi = 0; bi < base.length; bi++) {
+                var dup = false;
+                for (var ci = 0; ci < combined.length; ci++) {
+                    if (combined[ci].title === base[bi].title && combined[ci].sub === base[bi].sub) { dup = true; break; }
+                }
+                if (!dup) combined.push(base[bi]);
+            }
+            if (folders.length === 0) return stamp(combined.slice(0, 10));
+            var insertAt = Math.min(combined.length, Math.max(2, instantTop.length));
+            return stamp(combined.slice(0, insertAt).concat(folders.slice(0, 4)).concat(combined.slice(insertAt)).slice(0, 10));
         }
         var nativeList = Array.isArray(nativeResults) ? nativeResults : [];
         var seenPaths = {};
@@ -3700,21 +3965,21 @@ Scope {
         }
         var extraFolders = [];
         for (var fi = 0; fi < folders.length; fi++) {
-            var fp = String(folders[fi].folderPath || "").replace(/\/+$/, "");
+            var fp = String(folders[fi].itemPath || folders[fi].folderPath || "").replace(/\/+$/, "");
             if (fp && seenPaths[fp]) continue;
             if (fp) seenPaths[fp] = true;
             extraFolders.push(folders[fi]);
         }
         if (filesOnly) {
             var combinedFiles = nativeList.concat(extraFolders).slice(0, 30);
-            if (combinedFiles.length > 0) return combinedFiles;
-            if (nativeQuerying || folderLoading) return [{title:I18n.tr("Searching…"),sub:"KDE Search",glyph:"search",disabled:true}];
+            if (combinedFiles.length > 0) return stamp(combinedFiles);
+            if (nativeQuerying || folderLoading) return [{title:I18n.tr("Searching…"),sub:"KDE Search",glyph:"search",disabled:true,query:q}];
             return [{title:I18n.tr("File Search Settings…"),
-                sub:I18n.tr("No matching indexed files"),glyph:"gear",
+                sub:I18n.tr("No matching indexed files"),glyph:"gear",query:q,
                 run:function(){Quickshell.execDetached(["kcmshell6","kcm_baloofile"]);}}];
         }
         if (nativeList.length > 0) {
-            if (extraFolders.length === 0) return nativeList;
+            if (extraFolders.length === 0) return stamp(instantTop.concat(nativeList).slice(0, 10));
             var cleaned = q.toLowerCase();
             var topFolders = [], restFolders = [];
             for (var k = 0; k < extraFolders.length && (topFolders.length + restFolders.length) < 4; k++) {
@@ -3723,11 +3988,11 @@ Scope {
                 else restFolders.push(extraFolders[k]);
             }
             var headCount = Math.min(nativeList.length, 2);
-            return nativeList.slice(0, headCount).concat(topFolders).concat(nativeList.slice(headCount)).concat(restFolders).slice(0, 10);
+            return stamp(instantTop.concat(nativeList.slice(0, headCount)).concat(topFolders).concat(nativeList.slice(headCount)).concat(restFolders).slice(0, 10));
         }
-        if (extraFolders.length > 0) return extraFolders.slice(0, 8);
-        if (nativeQuerying || folderLoading) return [{title:I18n.tr("Searching…"),sub:"KDE Search",glyph:"search",disabled:true}];
-        return [{title:I18n.tr("No matching results"),sub:"KDE Search",glyph:"search",disabled:true}];
+        if (instantTop.length > 0 || extraFolders.length > 0) return stamp(instantTop.concat(extraFolders).slice(0, 10));
+        if (nativeQuerying || folderLoading) return [{title:I18n.tr("Searching…"),sub:"KDE Search",glyph:"search",disabled:true,query:q}];
+        return [{title:I18n.tr("No matching results"),sub:"KDE Search",glyph:"search",disabled:true,query:q}];
     }
     function recentItems() {
         var out = [];
@@ -4762,16 +5027,24 @@ Scope {
                                         : resPanel.items))
 
                 function spSetMode(m) {
-                    if (m === "clip") {
-                        pop = "";
-                        nativeClipboardDelay.restart();
-                        return;
-                    }
                     spMode = m; spQuery = ""; spHoverLabel = ""; spSel = 0; armed = ""; clipMenu = false;
                     spInput.text = ""; appsInput.text = ""; clipInput.text = ""; emojiInput.text = "";
-                    if (m === "clip") root.clipRefresh();
+                    if (m === "clip") root.clipRefresh(false);
                     if (m === "emoji") emCat = root.emojiRecent.length > 0 ? 0 : 1;
                     spFocusTimer.restart();
+                }
+                function spSelectTab(tab) {
+                    if (tab === "apps" || tab === "actions" || tab === "clip" || tab === "emoji") {
+                        spSetMode(tab);
+                    } else if (tab === "files") {
+                        spSetMode("home");
+                        spInput.text = "file ";
+                        spQuery = "file ";
+                        spInput.cursorPosition = spInput.text.length;
+                        root.loadRecents();
+                        spInput.forceActiveFocus();
+                        spFocusTimer.restart();
+                    }
                 }
                 // Back to the plain search pill with nothing typed, without grabbing focus (used once Spotlight has finished closing,
                 // so the next open starts from the home layout instead of collapsing the Apps / Clipboard / Emoji panel while it fades in)
@@ -4800,6 +5073,7 @@ Scope {
                 function spActivate(i) {
                     var it = spResults[i];
                     if (!it || it.disabled === true) return;
+                    if (spMode === "home" && it.query !== undefined && String(it.query) !== String(spQuery).trim()) return;
                     if (it.confirm === true && armed !== it.title) { armed = it.title; return; }
                     // Run native matches while their query model still exists.
                     if (it.nativeRunner === true) {
@@ -4820,6 +5094,11 @@ Scope {
                 }
                 function spKey(ev) {
                     var k = ev.key, n = spResults.length;
+                    var altOnly = (ev.modifiers & Qt.AltModifier) && !(ev.modifiers & Qt.ControlModifier);
+                    if (altOnly && k === Qt.Key_1) { spSelectTab("apps"); ev.accepted = true; return; }
+                    if (altOnly && k === Qt.Key_2) { spSelectTab("files"); ev.accepted = true; return; }
+                    if (altOnly && k === Qt.Key_3) { spSelectTab("actions"); ev.accepted = true; return; }
+                    if (altOnly && k === Qt.Key_4) { spSelectTab("clip"); ev.accepted = true; return; }
                     if (k === Qt.Key_Escape) { spEscape(); ev.accepted = true; }
                     else if (spMode === "emoji" && (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Up || k === Qt.Key_Down)) {
                         var d = k === Qt.Key_Left ? -1 : (k === Qt.Key_Right ? 1 : (k === Qt.Key_Up ? -emCols : emCols));
@@ -4961,10 +5240,27 @@ Scope {
                     function onValidationInspectSpot() {
                         if (!ui.toastScreen) return;
                         root.validationSpotState = {open:ui.pop === "spot",mode:ui.spMode,query:ui.spQuery,selection:ui.spSel,count:ui.spResults.length,
-                            inputFocus:spInput.activeFocus || appsInput.activeFocus,previous:ui.spPreviousWindowId,
+                            inputFocus:spInput.activeFocus || appsInput.activeFocus || clipInput.activeFocus || emojiInput.activeFocus,
+                            previous:ui.spPreviousWindowId,
                             mapped:spotWin.backingWindowVisible,layer:spotWin.WlrLayershell.layer,
+                            clipState:root.clipState,clipRetention:root.clipRetention,
                             nativeAvailable:nativeSearch.available,nativeQuerying:nativeSearch.querying,
-                            results:ui.spResults.map(function(item) { return {title:item.title || "",disabled:item.disabled === true,nativeRunner:item.nativeRunner === true}; })};
+                            results:ui.spResults.map(function(item) { return {title:item.title || "",sub:item.sub || "",kind:item.kind || "",disabled:item.disabled === true,nativeRunner:item.nativeRunner === true}; })};
+                    }
+                    function onValidationSpotTab(tab) {
+                        if (!ui.toastScreen) return;
+                        if (ui.pop !== "spot") ui.openPop("spot", 0);
+                        ui.spSelectTab(tab);
+                    }
+                    function onValidationSpotQuery(query) {
+                        if (!ui.toastScreen) return;
+                        if (ui.pop !== "spot") ui.openPop("spot", 0);
+                        if (ui.spMode === "apps") appsInput.text = query;
+                        else if (ui.spMode === "clip") clipInput.text = query;
+                        else if (ui.spMode === "emoji") emojiInput.text = query;
+                        else spInput.text = query;
+                        ui.spQuery = query;
+                        ui.spSel = 0;
                     }
                     function onValidationPopup(name) {
                         if (!ui.toastScreen) return;
@@ -9933,13 +10229,11 @@ Scope {
                         readonly property var items: ui.spMode === "clip" ? ui.spResults : []
                         readonly property int rowH: 56
                         readonly property int shown: Math.min(items.length, 7)
-                        readonly property string emptyTitle: root.clipState === "missing" ? "Clipboard history isn't set up"
-                            : (!root.clipHistory ? "Clipboard history is off"
-                            : (root.clipLoading && root.clipEntries.length === 0 ? "Loading\u2026"
-                            : (ui.spQuery.trim() !== "" ? "No Results" : "Nothing copied yet")))
-                        readonly property string emptySub: root.clipState === "missing" ? "Install cliphist and wl-clipboard, then open this tab again"
-                            : (!root.clipHistory ? "Turn it on in System Settings \u2192 Menu Bar"
-                            : (ui.spQuery.trim() === "" && !root.clipLoading ? "Copy some text or an image and it will show up here" : ""))
+                        readonly property string emptyTitle: root.clipState === "unavailable" ? I18n.tr("Klipper clipboard unavailable")
+                            : (root.clipLoading && root.clipEntries.length === 0 ? I18n.tr("Loading\u2026")
+                            : (ui.spQuery.trim() !== "" ? I18n.tr("No Results") : I18n.tr("Nothing copied yet")))
+                        readonly property string emptySub: root.clipState === "unavailable" ? (root.clipError || I18n.tr("Enable KDE Klipper in Plasma System Tray to use inline clipboard history"))
+                            : (ui.spQuery.trim() === "" && !root.clipLoading ? I18n.tr("Copy text, links, or color hex codes and they will appear here from Klipper") : "")
                         height: 64 + (items.length > 0 ? shown * rowH + 14 : 118)
                         Behavior on height { NumberAnimation { duration: PlasmaVisuals.motion(220) ; easing.type: Easing.OutCubic } }
                         GGlass { anchors.fill: parent; gx: spg; cornerR: 32; thickness: 34; strengthMul: 1.0; shadowAmt: 0.22 }
@@ -9969,7 +10263,7 @@ Scope {
                                 id: clipInput
                                 focus: ui.pop === "spot" && ui.spMode === "clip"
                                 x: clipLabel.x + clipLabel.width + 14
-                                width: parent.width - x - 48
+                                width: Math.max(80, clipRetPill.x - x - 10)
                                 anchors.verticalCenter: parent.verticalCenter
                                 clip: true
                                 color: panelPal.fg
@@ -9979,7 +10273,33 @@ Scope {
                                 onTextChanged: { if (ui.spMode === "clip") { ui.spQuery = text; ui.spSel = 0; } }
                                 Keys.onPressed: event => ui.spKey(event)
                             }
+                            Rectangle {
+                                id: clipRetPill
+                                anchors.right: clipDotsBtn.left
+                                anchors.rightMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: clipRetTxt.implicitWidth + 18
+                                height: 26
+                                radius: 13
+                                color: clipRetMa.containsMouse
+                                    ? (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(0, 0, 0, 0.12))
+                                    : (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.11) : Qt.rgba(0, 0, 0, 0.06))
+                                Text {
+                                    id: clipRetTxt
+                                    anchors.centerIn: parent
+                                    text: root.clipRetentionLabel(root.clipRetention)
+                                    color: panelPal.fg2
+                                    font.family: root.fontForWeight(Font.Medium, panelPal.fam); font.pixelSize: 12; font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    id: clipRetMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: ui.clipMenu = !ui.clipMenu
+                                }
+                            }
                             CCBtn {
+                                id: clipDotsBtn
                                 t: pal; gx: spg
                                 d: 34
                                 bounce: true
@@ -10149,7 +10469,7 @@ Scope {
                             }
                         }
 
-                        // the round "..." menu
+                        // the round "..." menu (retention selector + Delete + Clear All)
                         MouseArea { anchors.fill: parent; z: 4; visible: ui.clipMenu; onClicked: ui.clipMenu = false }
                         Item {
                             id: clipMenuPop
@@ -10157,52 +10477,73 @@ Scope {
                             visible: ui.clipMenu
                             x: parent.width - width - 20
                             y: 58
-                            width: 250
-                            height: 3 * 40 + 12
+                            width: 268
+                            height: 6 * 36 + 10 + 12
                             GGlass { anchors.fill: parent; gx: spg; cornerR: 20; thickness: 26; strengthMul: 1.0; shadowAmt: 0.26 }
                             MenuBorder { amount: 0.3; anchors.fill: parent; cornerR: 20; dark: root.panelDarkMode; tint: root.menuBorderColor }
                             Column {
                                 x: 6; y: 6
                                 width: parent.width - 12
                                 Repeater {
-                                    model: ["auto", "del", "clear"]
+                                    model: [
+                                        { id: "ret:30m", label: I18n.tr("Keep 30 Minutes"), ret: "30m" },
+                                        { id: "ret:8h", label: I18n.tr("Keep 8 Hours"), ret: "8h" },
+                                        { id: "ret:7d", label: I18n.tr("Keep 7 Days"), ret: "7d" },
+                                        { id: "ret:default", label: I18n.tr("Keep Klipper Default"), ret: "default" },
+                                        { id: "sep" },
+                                        { id: "del", label: I18n.tr("Delete Selected") },
+                                        { id: "clear", label: I18n.tr("Clear All") }
+                                    ]
                                     delegate: Item {
                                         id: cm
-                                        required property string modelData
-                                        width: parent.width; height: 40
-                                        readonly property bool armedNow: modelData === "clear" && ui.armed === "clipclear"
+                                        required property var modelData
+                                        readonly property bool isSep: modelData.id === "sep"
+                                        readonly property bool isRet: !!modelData.ret
+                                        readonly property bool checked: isRet && root.clipRetention === modelData.ret
+                                        readonly property bool armedNow: modelData.id === "clear" && ui.armed === "clipclear"
+                                        width: parent.width
+                                        height: isSep ? 10 : 36
                                         Rectangle {
+                                            visible: cm.isSep
+                                            x: 10; anchors.verticalCenter: parent.verticalCenter
+                                            width: parent.width - 20; height: 1
+                                            color: panelPal.sep
+                                        }
+                                        Rectangle {
+                                            visible: !cm.isSep
                                             anchors.fill: parent
-                                            radius: 14
+                                            radius: 12
                                             color: cm.armedNow ? "#FF453A" : root.accent
                                             opacity: cmMa.containsMouse ? 1 : 0
                                         }
                                         Glyph {
-                                            visible: cm.modelData === "auto" && root.clipAutoPaste
+                                            visible: cm.checked
                                             x: 12; anchors.verticalCenter: parent.verticalCenter
-                                            width: 16; height: 16
+                                            width: 15; height: 15
                                             kind: "check"; color: cmMa.containsMouse ? "white" : panelPal.fg
                                         }
                                         Text {
-                                            x: 38
+                                            visible: !cm.isSep
+                                            x: 36
                                             anchors.verticalCenter: parent.verticalCenter
-                                            text: cm.modelData === "auto" ? I18n.tr("Paste Automatically")
-                                                  : (cm.modelData === "del" ? "Delete Selected"
-                                                  : (cm.armedNow ? "Click again to confirm" : "Clear History"))
-                                            color: cmMa.containsMouse ? "white" : ((cm.modelData === "clear") ? "#FF453A" : panelPal.fg)
-                                            font.family: root.fontForWeight(Font.Normal, panelPal.fam); font.pixelSize: 14
+                                            text: cm.armedNow ? I18n.tr("Click again to confirm") : (cm.modelData.label || "")
+                                            color: cmMa.containsMouse ? "white" : (cm.modelData.id === "clear" ? "#FF453A" : panelPal.fg)
+                                            font.family: root.fontForWeight(Font.Normal, panelPal.fam); font.pixelSize: 13
                                         }
                                         MouseArea {
                                             id: cmMa
+                                            enabled: !cm.isSep
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             onClicked: {
-                                                if (cm.modelData === "auto") root.clipAutoPaste = !root.clipAutoPaste;
-                                                else if (cm.modelData === "del") {
+                                                if (cm.isRet) {
+                                                    root.clipSetRetention(cm.modelData.ret);
+                                                    ui.clipMenu = false;
+                                                } else if (cm.modelData.id === "del") {
                                                     var n = clipPanel.items.length;
                                                     if (n > 0) root.clipDelete(clipPanel.items[Math.min(ui.spSel, n - 1)]);
                                                     ui.clipMenu = false;
-                                                } else {
+                                                } else if (cm.modelData.id === "clear") {
                                                     if (ui.armed === "clipclear") { ui.armed = ""; root.clipClear(); ui.clipMenu = false; }
                                                     else ui.armed = "clipclear";
                                                 }
