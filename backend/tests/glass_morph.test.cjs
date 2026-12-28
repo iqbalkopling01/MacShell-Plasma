@@ -28,14 +28,22 @@ assert.ok(/property real blendRadius/.test(gglass), 'GGlass exposes blendRadius'
 assert.ok(/subRects:\s*gg\.subRects/.test(gglass), 'GGlass forwards subRects');
 assert.ok(/blendRadius:\s*gg\.blendRadius/.test(gglass), 'GGlass forwards blendRadius');
 
-// Spotlight results card: when joined, pill + results are two morph sub-rects
-// in region-local (descriptor) coordinates, scaled by the Spotlight UI scale.
+// Spotlight results card: when joined in True Liquid Glass mode, pill + results
+// are two morph sub-rects in region-local (descriptor) coordinates, scaled by
+// the Spotlight UI scale. Gating on PlasmaVisuals.trueLiquidGlass matches
+// menuPop so Advanced Glass (materialStyle=0) never receives multi-subRects.
 const res = bar.slice(bar.indexOf('id: resPanel'), bar.indexOf('id: resFlick'));
-assert.ok(/subRects:\s*spot\.joined/.test(res), 'resPanel glass morphs only when joined');
-assert.ok(/blendRadius:\s*spot\.joined/.test(res), 'resPanel glass blends only when joined');
+assert.ok(/subRects:\s*spot\.joined\s*&&\s*PlasmaVisuals\.trueLiquidGlass/.test(res), 'resPanel glass morphs only when joined in True Liquid Glass');
+assert.ok(/blendRadius:\s*spot\.joined\s*&&\s*PlasmaVisuals\.trueLiquidGlass/.test(res), 'resPanel glass blends only when joined in True Liquid Glass');
 assert.ok(/spRow\.height/.test(res), 'pill sub-rect tracks the search row height');
 assert.ok(/resPanel\.height/.test(res), 'results sub-rect tracks the animated panel height');
 assert.ok(/spot\.uiS/.test(res), 'sub-rects are scaled into descriptor space');
+
+// C++ refraction shader contract: materialStyle < 0.5 (Advanced Glass) must never
+// overwrite subs[0] with a single morph sub-rect from sub0W.
+const refractionCpp = read('../../effects/macshell-refraction/refraction.cpp');
+assert.ok(/if\s*\(\s*style\s*>=\s*0\.5f\s*&&\s*m\.contains\("sub0W"\)\s*\)/.test(refractionCpp),
+    'refraction.cpp guards multi-subRect parsing behind materialStyle >= 0.5 (True Liquid Glass)');
 
 // LGlass (MacBar inline component) must also support subRects/blendRadius and
 // region delegation for top-bar dropdown morphing.

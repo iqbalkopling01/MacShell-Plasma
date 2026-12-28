@@ -12968,8 +12968,8 @@ Scope {
                         // scaled by spot.uiS (the region rect itself is scene-scaled). Native Blur and the
                         // local liquid shader keep the existing card; only True Liquid Glass morphs.
                         GGlass { anchors.fill: parent; gx: spg; cornerR: 32; thickness: 30; strengthMul: 1.0; shadowAmt: 0.14
-                                 blendRadius: spot.joined ? 28 * spot.uiS : 0
-                                 subRects: spot.joined ? [
+                                 blendRadius: spot.joined && PlasmaVisuals.trueLiquidGlass ? 28 * spot.uiS : 0
+                                 subRects: spot.joined && PlasmaVisuals.trueLiquidGlass ? [
                                      { x: resPanel.pad * spot.uiS, y: resPanel.pad * spot.uiS,
                                        w: spot.width * spot.uiS, h: spRow.height * spot.uiS, r: 24 * spot.uiS },
                                      { x: 0, y: (resPanel.listTop - 4) * spot.uiS,

@@ -89,6 +89,7 @@ uniform float materialStyle; // 0 = classic Advanced bezel, 1 = True Liquid Glas
 uniform float largeSurface;  // 1 = large surface hint (Spotlight / Control Center)
 uniform float rimWidth, dispersion, edgeSoftness, bevelWidth, blendRadius, subCount;
 uniform float pixelScale;
+uniform float flipSdfY;
 uniform vec4 sub0, sub1, sub2, sub3, subRadii;
 in vec2 texcoord0;
 out vec4 fragColor;
@@ -140,10 +141,11 @@ vec3 sampleBackdrop(vec2 uv, float radiusPx) {
 
 void main() {
     float ps = max(pixelScale, 1.0);
+    vec2 pLogical = vec2(texcoord0.x, mix(texcoord0.y, 1.0 - texcoord0.y, flipSdfY)) * extent;
     if (materialStyle < 0.5) {
         // Classic MacShell 0.2.0 Advanced Glass bezel shader backed by Dual-Kawase frosted pyramid
         vec2 shapeExtent = max(sub0.zw, vec2(1.0));
-        vec2 q = texcoord0 * extent - (sub0.xy + shapeExtent * 0.5);
+        vec2 q = pLogical - (sub0.xy + shapeExtent * 0.5);
         float r = min(radius, min(shapeExtent.x, shapeExtent.y) * 0.5);
         vec2 b = abs(q) - (shapeExtent * 0.5 - r);
         float sd = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - r;
@@ -155,7 +157,8 @@ void main() {
         vec3 n = normalize(vec3(g * slope, 1.0));
         vec3 rd = refract(vec3(0.0, 0.0, -1.0), n, 1.0 / 1.5);
         vec2 disp = rd.xy / max(-rd.z, 0.2) * thickness * 1.35 * refraction;
-        vec2 uv = clamp(texcoord0 + disp / extent, vec2(0.0015), vec2(0.9985));
+        vec2 dispUv = vec2(disp.x, mix(disp.y, -disp.y, flipSdfY));
+        vec2 uv = clamp(texcoord0 + dispUv / extent, vec2(0.0015), vec2(0.9985));
         vec3 col = sampleBackdrop(uv, blur);
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
         col = mix(vec3(l), col, saturation);
@@ -170,7 +173,7 @@ void main() {
 
     // True Liquid Glass: analytical multi-shape SDF + regularized circular-lens refraction
     // + Dual-Kawase pre-blurred frosted backdrop + smooth optical outer-rim dispersion.
-    vec2 p = texcoord0 * extent;
+    vec2 p = pLogical;
     float sd = evalSdf(p);
     float sdPx = sd * ps;
     if (sdPx > 1.0) discard;
@@ -185,6 +188,7 @@ void main() {
     float gradLen = length(grad);
     vec2 outward = gradLen > 0.0005 ? (grad / gradLen) : vec2(0.0, -1.0);
     vec2 inward = -outward;
+    vec2 inwardUv = vec2(inward.x, mix(inward.y, -inward.y, flipSdfY));
     float coherence = smoothstep(0.15, 0.85, gradLen);
     float distIn = max(-sd, 0.0);
 
@@ -193,7 +197,7 @@ void main() {
         circularLens(distIn + 0.25, rimWidth, edgeSoftness)
     );
     float maxShift = min(max(refraction, 0.0) * rimWidth * 0.45, rimWidth * 0.9);
-    vec2 refractOff = inward * (lens * coherence * maxShift) / extent;
+    vec2 refractOff = inwardUv * (lens * coherence * maxShift) / extent;
     vec2 uvBase = clamp(texcoord0 + refractOff, vec2(0.0015), vec2(0.9985));
 
     float effBlur = blur * (0.80 + 0.35 * lens) + (largeSurface > 0.5 ? 0.0 : 0.0);
@@ -203,7 +207,7 @@ void main() {
     float chromaProfile = circularLens(distIn, max(rimWidth * 0.55, 1.0), edgeSoftness);
     float edgeFade = smoothstep(0.0, 1.5, distIn);
     if (dispersion > 0.01 && chromaProfile > 0.005) {
-        vec2 chromaOff = inward * (chromaProfile * coherence * edgeFade * dispersion) / extent;
+        vec2 chromaOff = inwardUv * (chromaProfile * coherence * edgeFade * dispersion) / extent;
         float rShift = sampleBackdrop(uvBase + chromaOff, effBlur).r;
         float bShift = sampleBackdrop(uvBase - chromaOff, effBlur).b;
         float cMix = clamp(chromaProfile * edgeFade * 0.78, 0.0, 0.78);
@@ -505,10 +509,11 @@ class MacShellRefraction : public Effect, protected QDBusContext {
         drawKawasePass(kawaseUpShader.get(),pyr.quarter.get(),pyr.fboHalf.get(),offsetVal);
         return pyr.half.get();
     }
-    void bindUniforms(const QSize &extentSize,const QVariantMap &m,qreal windowOpacity,qreal scale=1.0,const QPoint &subOffset=QPoint(),const QSize &logicalShapeSize=QSize()) {
+    void bindUniforms(const QSize &extentSize,const QVariantMap &m,qreal windowOpacity,qreal scale=1.0,const QPoint &subOffset=QPoint(),const QSize &logicalShapeSize=QSize(),bool flipSdfY=false) {
         const QSize shapeSize=(logicalShapeSize.isValid() && !logicalShapeSize.isEmpty()) ? logicalShapeSize : extentSize;
         shader->setUniform("extent",QVector2D(extentSize.width(),extentSize.height()));
         shader->setUniform("pixelScale",float(std::clamp(double(scale),0.5,4.0)));
+        shader->setUniform("flipSdfY",flipSdfY?1.f:0.f);
         shader->setUniform("sampler",0);
         shader->setUniform("blurSampler",1);
         auto uniform=[&](const char *name,double fallback,double low,double high){shader->setUniform(name,float(value(m,name,fallback,low,high)));};
@@ -528,8 +533,8 @@ class MacShellRefraction : public Effect, protected QDBusContext {
         uniform("bevelWidth",10,1,32);uniform("blendRadius",24,0,96);
         QVector4D subs[4]={QVector4D(float(subOffset.x()),float(subOffset.y()),float(shapeSize.width()),float(shapeSize.height())),QVector4D(0,0,0,0),QVector4D(0,0,0,0),QVector4D(0,0,0,0)};
         float radii[4]={defR,defR,defR,defR};
-        int count=std::clamp(int(std::lround(value(m,"subCount",1,1,4))),1,4);
-        if(m.contains("sub0W")) {
+        int count=(style>=0.5f) ? std::clamp(int(std::lround(value(m,"subCount",1,1,4))),1,4) : 1;
+        if(style>=0.5f && m.contains("sub0W")) {
             for(int i=0;i<count;++i){
                 const QByteArray px=QByteArray("sub")+QByteArray::number(i);
                 subs[i]=QVector4D(float(value(m,(px+"X").constData(),0,-4096,4096))+float(subOffset.x()),float(value(m,(px+"Y").constData(),0,-4096,4096))+float(subOffset.y()),
@@ -650,7 +655,7 @@ public Q_SLOTS:
             glClearColor(1,0,1,1); glClear(GL_COLOR_BUFFER_BIT);
             ShaderBinder binder(shader.get());
             shader->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix,vp.projectionMatrix());
-            bindUniforms(QSize(W,H),opts,1.0);
+            bindUniforms(QSize(W,H),opts,1.0,1.0,QPoint(),QSize(),!flipY);
             glActiveTexture(GL_TEXTURE1); blurTex->bind();
             glActiveTexture(GL_TEXTURE0); src->bind();
             { MaterialClipGuard mc; src->render(vp.mapToRenderTarget(Region(clip)),QSize(W,H),true); }
@@ -808,6 +813,19 @@ public Q_SLOTS:
         out["scale125SubRectsWaistRendered"]=checkMorphAtScale(1.25);
         out["scale200SubRectsWaistRendered"]=checkMorphAtScale(2.0);
 
+        // Regression contracts: (1) Advanced Glass (materialStyle=0) ignores multi-subRects
+        // so Spotlight results body is never clipped to sub0; (2) OutputTransform::Normal
+        // (live KWin render() path) maps top-down subRects Y coordinates accurately.
+        QVariantMap advMulti=morphOpts; advMulti["materialStyle"]=0;
+        auto pxAdvMulti=renderCase(advMulti,false,Rect(0,0,W,H));
+        // In Normal FBO, logical top y=10 -> glReadPixels row H-1-10, bottom y=50 -> row H-1-50
+        out["advancedSubRectsNotClipped"]=!isMag(&pxAdvMulti[((H-1-50)*W+80)*4]);
+        auto pxNormMorph=renderCase(morphOpts,false,Rect(0,0,W,H));
+        const bool topLeftPill=!isMag(&pxNormMorph[((H-1-10)*W+25)*4]);
+        const bool topRightEmpty=isMag(&pxNormMorph[((H-1-10)*W+120)*4]);
+        const bool bottomRightBody=!isMag(&pxNormMorph[((H-1-45)*W+120)*4]);
+        out["normalSubRectsTopDown"]=topLeftPill && topRightEmpty && bottomRightBody;
+
         // Non-integer fractional output overshoot check: 800x96 physical @ 1.5x -> logical 533.333x64.0
         // with a full-width 534x28 panel (ceil(800/1.5) == 534).
         bool overshootOk=false;
@@ -952,7 +970,7 @@ public:
         }
         ShaderBinder binder(shader.get());auto projection=viewport.projectionMatrix();projection.translate(float(blitRect.x()*scale),float(blitRect.y()*scale));
         shader->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix,projection);
-        bindUniforms(blitRect.size(),s.options,windowOpacity,scale,rect.topLeft()-blitRect.topLeft(),rect.size());
+        bindUniforms(blitRect.size(),s.options,windowOpacity,scale,rect.topLeft()-blitRect.topLeft(),rect.size(),s.texture->contentTransform()!=OutputTransform::FlipY);
         glActiveTexture(GL_TEXTURE1);blurredTex->bind();
         glActiveTexture(GL_TEXTURE0);s.texture->bind();
         auto *gpuQuery=beginGpuTimer();

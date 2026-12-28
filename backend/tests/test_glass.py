@@ -235,4 +235,29 @@ class GlassTests(unittest.TestCase):
             self.assertEqual((fields['sub1Y'],fields['sub1H'],fields['sub1R']),(56,164,32))
             self.assertEqual(fields['materialStyle'],1)
 
+    def test_advanced_renderer_strips_morph_subrects_so_classic_bezel_never_clips_body(self):
+        # Regression: in 0.3.0, materialStyle=0 (Advanced Glass) evaluates sub0 as the
+        # full clipped bounds. Forwarding Spotlight resPanel's subCount=2 (sub0=48px pill,
+        # sub1=results body) discarded the entire results body while keeping activeRegions
+        # acknowledged (suppressing Native Blur). Advanced mode must strip subRects keys.
+        import types
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'MACSHELL_PLASMA_CONFIG_DIR':tmp}):
+            c=glass.Controller(); c.preferences=glass.normalize({'renderer':'advanced','profile':'ultra'}); c.available=True
+            sent={}
+            c.dbus=types.SimpleNamespace(UInt32=int,Dictionary=lambda data,signature:dict(data))
+            c.endpoint=types.SimpleNamespace(
+                RegisterSurface=lambda key,data,**kw:(sent.__setitem__(key,dict(data)) or True),
+                UnregisterSurface=lambda key,**kw:sent.pop(key,None),
+                Status=lambda **kw:{'available':True,'registered':len(sent),'activeRegions':list(sent),'reason':'ready'})
+            c.surfaces={'spot':{'id':'spot','radius':32,'width':656,'height':620,'blendRadius':28,
+                'subCount':2,'sub0X':8,'sub0Y':8,'sub0W':640,'sub0H':48,'sub0R':24,
+                'sub1X':0,'sub1Y':56,'sub1W':656,'sub1H':564,'sub1R':32}}
+            with patch('builtins.print'):
+                c.sync()
+            fields=sent['spot']
+            self.assertEqual(fields['materialStyle'],0)
+            self.assertNotIn('subCount',fields)
+            for k in list(fields):
+                self.assertFalse(k.startswith('sub0') or k.startswith('sub1'), f'unexpected morph key {k} in advanced mode')
+
 if __name__=='__main__': unittest.main()
