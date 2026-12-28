@@ -11,6 +11,7 @@
     var watchedOutputs = [];
     var watchedDesktops = [];
     var deadIds = {};
+    var priorGeometries = {};
     var snapshotTimer = new QTimer();
     snapshotTimer.singleShot = true;
     snapshotTimer.interval = 16;
@@ -52,6 +53,13 @@
 
     function geometry(rect) {
         return {x: Number(rect.x), y: Number(rect.y), width: Number(rect.width), height: Number(rect.height)};
+    }
+
+    function toKWinRect(rect) {
+        if (typeof Qt !== "undefined" && typeof Qt.rect === "function") {
+            return Qt.rect(rect.x, rect.y, rect.width, rect.height);
+        }
+        return rect;
     }
 
     function maximizeMode(window) {
@@ -178,6 +186,7 @@
                 canMaximize: !!window.maximizable,
                 canClose: !!window.closeable,
                 canFullscreen: !!window.fullScreenable,
+                canRestoreTile: !!priorGeometries[key],
                 hasApplicationMenu: !!window.hasApplicationMenu,
                 // KWin 6.3+ exposes only hasApplicationMenu to scripts. The
                 // service/path accessors remain C++-only, so do not fabricate a menu.
@@ -291,6 +300,68 @@
         return {found: true, windowId: id(target), operation: minimized ? "minimize" : "focus"};
     }
 
+    function workAreaFor(window, command) {
+        var output = window.output || workspace.activeScreen;
+        var base = output && output.geometry ? geometry(output.geometry) : {x: 0, y: 0, width: 1920, height: 1080};
+        var area = null;
+        if (typeof workspace.clientArea === "function") {
+            try {
+                var mode = (typeof KWin !== "undefined" && KWin.PlacementArea !== undefined) ? KWin.PlacementArea : 2;
+                var candidate = workspace.clientArea(mode, window);
+                if (candidate && Number(candidate.width) >= 100 && Number(candidate.height) >= 80) {
+                    area = geometry(candidate);
+                }
+            } catch (_) { area = null; }
+        }
+        if (!area) {
+            var topInset = isFinite(Number(command.topInset)) ? Math.max(0, Number(command.topInset)) : 0;
+            var bottomInset = isFinite(Number(command.bottomInset)) ? Math.max(0, Number(command.bottomInset)) : 0;
+            area = {
+                x: base.x,
+                y: base.y + topInset,
+                width: base.width,
+                height: Math.max(80, base.height - topInset - bottomInset)
+            };
+        }
+        return area;
+    }
+
+    function computeTileRect(area, current, preset, margin) {
+        var m = isFinite(Number(margin)) ? Math.max(0, Math.min(64, Math.round(Number(margin)))) : 8;
+        var innerX = Math.round(area.x + m);
+        var innerY = Math.round(area.y + m);
+        var innerW = Math.max(100, Math.round(area.width - 2 * m));
+        var innerH = Math.max(80, Math.round(area.height - 2 * m));
+        var halfW = Math.floor((innerW - m) / 2);
+        var rightW = innerW - m - halfW;
+        var rightX = innerX + halfW + m;
+        var halfH = Math.floor((innerH - m) / 2);
+        var bottomH = innerH - m - halfH;
+        var bottomY = innerY + halfH + m;
+        switch (preset) {
+        case "left": return {x: innerX, y: innerY, width: halfW, height: innerH};
+        case "right": return {x: rightX, y: innerY, width: rightW, height: innerH};
+        case "top": return {x: innerX, y: innerY, width: innerW, height: halfH};
+        case "bottom": return {x: innerX, y: bottomY, width: innerW, height: bottomH};
+        case "topLeft": return {x: innerX, y: innerY, width: halfW, height: halfH};
+        case "topRight": return {x: rightX, y: innerY, width: rightW, height: halfH};
+        case "bottomLeft": return {x: innerX, y: bottomY, width: halfW, height: bottomH};
+        case "bottomRight": return {x: rightX, y: bottomY, width: rightW, height: bottomH};
+        case "fill": return {x: innerX, y: innerY, width: innerW, height: innerH};
+        case "center":
+            var cw = current && Number(current.width) >= 100 ? Math.min(innerW, Math.round(Number(current.width))) : Math.round(innerW * 0.72);
+            var ch = current && Number(current.height) >= 80 ? Math.min(innerH, Math.round(Number(current.height))) : Math.round(innerH * 0.78);
+            return {
+                x: Math.round(area.x + (area.width - cw) / 2),
+                y: Math.round(area.y + (area.height - ch) / 2),
+                width: cw,
+                height: ch
+            };
+        default:
+            throw new Error("Unsupported tile preset");
+        }
+    }
+
     function perform(command) {
         var action = command.action;
         if (action === "dockClick") return dockClick(command);
@@ -301,7 +372,7 @@
             setDesktop(findDesktop(command.desktopId), output);
             return {};
         }
-        var allowed = ["focus", "close", "minimize", "maximize", "fullscreen", "moveToDesktop"];
+        var allowed = ["focus", "close", "minimize", "maximize", "fullscreen", "moveToDesktop", "tile", "setGeometry"];
         if (allowed.indexOf(action) < 0) throw new Error("Unsupported action");
         var window = findWindow(command);
         var key = id(window);
@@ -330,6 +401,64 @@
         case "moveToDesktop":
             window.desktops = [findDesktop(command.desktopId)];
             break;
+        case "setGeometry":
+            if (window.moveable === false || window.resizeable === false) throw new Error("Window cannot be resized");
+            if (command.recordPrior === true && !priorGeometries[key]) {
+                priorGeometries[key] = {geometry: geometry(window.frameGeometry), maximizeMode: maximizeMode(window), fullScreen: !!window.fullScreen};
+            }
+            if (window.fullScreen) window.fullScreen = false;
+            if (maximizeMode(window) !== 0 && typeof window.setMaximize === "function") window.setMaximize(false, false);
+            var targetGeom = {
+                x: Math.round(Number(command.geometry.x)),
+                y: Math.round(Number(command.geometry.y)),
+                width: Math.round(Number(command.geometry.width)),
+                height: Math.round(Number(command.geometry.height))
+            };
+            window.frameGeometry = toKWinRect(targetGeom);
+            return {windowId: key, geometry: targetGeom};
+        case "tile":
+            if (window.moveable === false || window.resizeable === false) throw new Error("Window cannot be tiled");
+            if (command.preset === "restore") {
+                var saved = priorGeometries[key];
+                if (!saved) {
+                    if (maximizeMode(window) !== 0 && typeof window.setMaximize === "function") {
+                        window.setMaximize(false, false);
+                        return {windowId: key, restored: true};
+                    }
+                    throw new Error("No prior geometry to restore");
+                }
+                if (saved.fullScreen) {
+                    if (maximizeMode(window) !== 0 && typeof window.setMaximize === "function") window.setMaximize(false, false);
+                    window.fullScreen = true;
+                } else if (saved.maximizeMode === 3) {
+                    if (window.fullScreen) window.fullScreen = false;
+                    if (typeof window.setMaximize === "function") window.setMaximize(true, true);
+                } else if (saved.maximizeMode === 1 || saved.maximizeMode === 2) {
+                    if (window.fullScreen) window.fullScreen = false;
+                    if (maximizeMode(window) !== 0 && typeof window.setMaximize === "function") window.setMaximize(false, false);
+                    window.frameGeometry = toKWinRect(geometry(saved.geometry));
+                    if (typeof window.setMaximize === "function") window.setMaximize((saved.maximizeMode & 1) !== 0, (saved.maximizeMode & 2) !== 0);
+                } else {
+                    if (window.fullScreen) window.fullScreen = false;
+                    if (maximizeMode(window) !== 0 && typeof window.setMaximize === "function") window.setMaximize(false, false);
+                    window.frameGeometry = toKWinRect(geometry(saved.geometry));
+                }
+                delete priorGeometries[key];
+                return {windowId: key, restored: true, geometry: saved.geometry};
+            }
+            var hadPrior = !!priorGeometries[key];
+            if (!hadPrior) {
+                priorGeometries[key] = {geometry: geometry(window.frameGeometry), maximizeMode: maximizeMode(window), fullScreen: !!window.fullScreen};
+            }
+            var currentForCenter = (hadPrior || maximizeMode(window) !== 0 || window.fullScreen) && priorGeometries[key]
+                ? priorGeometries[key].geometry
+                : geometry(window.frameGeometry);
+            var area = workAreaFor(window, command);
+            var tiled = computeTileRect(area, currentForCenter, command.preset, command.margin);
+            if (window.fullScreen) window.fullScreen = false;
+            if (maximizeMode(window) !== 0 && typeof window.setMaximize === "function") window.setMaximize(false, false);
+            window.frameGeometry = toKWinRect(tiled);
+            return {windowId: key, preset: command.preset, geometry: tiled};
         }
         return {windowId: key};
     }
@@ -372,9 +501,13 @@
     registerShortcut("macshell-capture-hud", "MacShell Capture & Recording HUD", "", function () {
         callDBus(service, path, iface, "CaptureHudToggle");
     });
+    // Tahoe Window Move & Resize glass popover (unbound by default; user may assign in KDE Shortcuts).
+    registerShortcut("macshell-tile-popover", "MacShell Window Move & Resize", "", function () {
+        callDBus(service, path, iface, "TilePopoverToggle");
+    });
     snapshotTimer.timeout.connect(publish);
     connect(workspace, "windowAdded", function (window) { delete deadIds[id(window)]; watchWindow(window); scheduleSnapshot(); });
-    connect(workspace, "windowRemoved", function (window) { deadIds[id(window)] = true; delete watchedWindows[id(window)]; delete activationOrder[id(window)]; scheduleSnapshot(); });
+    connect(workspace, "windowRemoved", function (window) { deadIds[id(window)] = true; delete watchedWindows[id(window)]; delete activationOrder[id(window)]; delete priorGeometries[id(window)]; scheduleSnapshot(); });
     ["windowActivated", "currentDesktopChanged", "currentActivityChanged", "activitiesChanged", "virtualScreenGeometryChanged",
         "screenOrderChanged"].forEach(function (signal) { connect(workspace, signal, scheduleSnapshot); });
     ["screensChanged", "desktopsChanged"].forEach(function (signal) {

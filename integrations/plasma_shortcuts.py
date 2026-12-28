@@ -126,6 +126,8 @@ class Manager:
         for action in ACTIONS.values(): self.api.unregister(action)
         try: self.api.unregister(["kwin", "macshell-glass-fallback", "KWin", "MacShell Instant Native Blur Fallback"])
         except Exception: pass
+        try: self.api.unregister(["kwin", "macshell-tile-popover", "KWin", "MacShell Window Move & Resize"])
+        except Exception: pass
         return {"ok": True, "restored": bool(lease)}
 
 

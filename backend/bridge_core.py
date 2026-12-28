@@ -16,8 +16,13 @@ PLUGIN_ID = "macshell-plasma-bridge"
 MAX_COMMAND_BYTES = 16 * 1024
 MAX_STATE_BYTES = 4 * 1024 * 1024
 ACTION_TIMEOUT = 8.0
-WINDOW_ACTIONS = {"focus", "close", "minimize", "maximize", "fullscreen", "moveToDesktop"}
+WINDOW_ACTIONS = {"focus", "close", "minimize", "maximize", "fullscreen", "moveToDesktop", "tile", "setGeometry"}
 TOGGLE_ACTIONS = {"minimize", "maximize", "fullscreen"}
+TILE_PRESETS = {
+    "left", "right", "top", "bottom",
+    "topLeft", "topRight", "bottomLeft", "bottomRight",
+    "center", "fill", "restore",
+}
 ALL_ACTIONS = WINDOW_ACTIONS | {"switchDesktop", "showDesktop", "refresh", "dockClick"}
 
 
@@ -54,6 +59,13 @@ def encode_json(value: Any) -> str:
 def _text(value: Any, field: str, limit: int = 1024) -> str:
     if not isinstance(value, str) or not value or len(value) > limit or "\x00" in value:
         raise ProtocolError(f"{field} must be a non-empty string of at most {limit} characters")
+    return value
+
+
+def _number(value: Any, field: str, minimum: float, maximum: float) -> float:
+    import math
+    if type(value) not in (int, float) or not math.isfinite(value) or value < minimum or value > maximum:
+        raise ProtocolError(f"{field} must be a finite number between {minimum} and {maximum}")
     return value
 
 
@@ -97,6 +109,33 @@ def validate_action(raw: Any) -> dict[str, Any]:
     if action in {"switchDesktop", "moveToDesktop"}:
         allowed.add("desktopId")
         normalized["desktopId"] = _text(raw.get("desktopId"), "desktopId", 128)
+    if action == "tile":
+        allowed |= {"preset", "margin", "topInset", "bottomInset"}
+        preset = raw.get("preset")
+        if not isinstance(preset, str) or preset not in TILE_PRESETS:
+            raise ProtocolError("preset must be a valid tiling preset")
+        normalized["preset"] = preset
+        if "margin" in raw:
+            normalized["margin"] = _number(raw["margin"], "margin", 0, 64)
+        if "topInset" in raw:
+            normalized["topInset"] = _number(raw["topInset"], "topInset", 0, 256)
+        if "bottomInset" in raw:
+            normalized["bottomInset"] = _number(raw["bottomInset"], "bottomInset", 0, 256)
+    if action == "setGeometry":
+        allowed |= {"geometry", "recordPrior"}
+        geom = raw.get("geometry")
+        if not isinstance(geom, dict) or set(geom) != {"x", "y", "width", "height"}:
+            raise ProtocolError("geometry must be an object with x, y, width, height")
+        normalized["geometry"] = {
+            "x": _number(geom["x"], "geometry.x", -32768, 32768),
+            "y": _number(geom["y"], "geometry.y", -32768, 32768),
+            "width": _number(geom["width"], "geometry.width", 100, 32768),
+            "height": _number(geom["height"], "geometry.height", 80, 32768),
+        }
+        if "recordPrior" in raw:
+            if type(raw["recordPrior"]) is not bool:
+                raise ProtocolError("recordPrior must be boolean")
+            normalized["recordPrior"] = raw["recordPrior"]
     if action == "switchDesktop":
         allowed.add("outputName")
         if "outputName" in raw:

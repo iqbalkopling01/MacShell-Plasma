@@ -34,6 +34,7 @@ def main() -> int:
             ("QML adapter JavaScript contract (model stand-ins)", ["node", "backend/tests/qml_adapter.test.cjs"], env),
             ("Control Center JavaScript contract", ["node", "backend/tests/control_center.test.cjs"], env),
             ("Liquid Glass morphing and P0.3 surface contract", ["node", "backend/tests/glass_morph.test.cjs"], env),
+            ("Window Tiling and Stage Manager contract", ["node", "backend/tests/window_tiling.test.cjs"], env),
         ]
     smoke = [sys.executable, "packaging/smoke.py"]
     if options.qmllint:

@@ -51,6 +51,31 @@ class ActionValidationTests(unittest.TestCase):
         command = {"action": "moveToDesktop", "desktopId": "desktop-b", "windowId": "window"}
         self.assertEqual(validate_action(command), command)
 
+    def test_tile_and_set_geometry_contract(self):
+        for preset in ("left", "right", "top", "bottom", "topLeft", "topRight", "bottomLeft", "bottomRight", "center", "fill", "restore"):
+            cmd = {"action": "tile", "windowId": "win-1", "preset": preset}
+            self.assertEqual(validate_action(cmd)["preset"], preset)
+        with_insets = validate_action({"action": "tile", "windowId": "win-1", "preset": "fill", "margin": 12, "topInset": 28, "bottomInset": 64})
+        self.assertEqual(with_insets["margin"], 12)
+        self.assertEqual(with_insets["topInset"], 28)
+        self.assertEqual(with_insets["bottomInset"], 64)
+        geom_cmd = {"action": "setGeometry", "windowId": "win-1", "geometry": {"x": -1920, "y": 28, "width": 960, "height": 1000}, "recordPrior": True}
+        self.assertEqual(validate_action(geom_cmd)["geometry"]["x"], -1920)
+        invalid = [
+            {"action": "tile", "windowId": "win-1", "preset": "diagonal"},
+            {"action": "tile", "windowId": "win-1"},
+            {"action": "tile", "windowId": "win-1", "preset": "left", "margin": -1},
+            {"action": "tile", "windowId": "win-1", "preset": "left", "margin": 200},
+            {"action": "tile", "windowId": "win-1", "preset": "left", "margin": True},
+            {"action": "setGeometry", "windowId": "win-1", "geometry": {"x": 0, "y": 0, "width": 50, "height": 500}},
+            {"action": "setGeometry", "windowId": "win-1", "geometry": {"x": 0, "y": 0, "width": 500, "height": 500, "extra": 1}},
+            {"action": "setGeometry", "windowId": "win-1", "geometry": {"x": float("nan"), "y": 0, "width": 500, "height": 500}},
+            {"action": "setGeometry", "windowId": "win-1", "geometry": {"x": 0, "y": 0, "width": 500, "height": 500}, "recordPrior": "yes"},
+        ]
+        for bad in invalid:
+            with self.subTest(bad=bad), self.assertRaises(ProtocolError):
+                validate_action(bad)
+
 
 class JsonTests(unittest.TestCase):
     def test_rejects_duplicate_keys_non_finite_values_and_large_messages(self):

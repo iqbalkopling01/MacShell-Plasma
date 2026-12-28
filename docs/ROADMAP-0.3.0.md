@@ -145,6 +145,7 @@ Comparing the full `v0.2.0` codebase (`MacShell/*.qml`, `effects/macshell-refrac
 
 ### P2.1 — Tahoe Window Tiling Popover (Green Traffic-Light Menu & Keyboard Snap) + Optional Stage Manager Strip
 - **Scope:** Add a Tahoe **Window → Move & Resize** glass menu (Halves, Quarters, Center, Fill with balanced margins, Restore) backed by KWin's existing bridge geometry actions (`backend/macshell-plasma-bridge`), plus an opt-in **Stage Manager** left-edge recent-window strip reusing `NativeWindowPreview.qml` (strictly capped at 4 concurrent PipeWire streams and auto-hidden on window overlap or fullscreen).
+- **Status (`0.3.0`):** Implemented & nested KWin 6.8.3 verified (`WindowTiling.js`, `tile`/`setGeometry` KWin actions with exact prior-geometry/state Restore, green traffic-light popover + keyboard snap, `StageManagerStrip.qml` zero-cost `Loader` off by default with global 4-stream hard cap). Main-desktop acceptance: NOT TESTED.
 
 ### P2.2 — Pure Qt 6 SDDM Tahoe Login Theme & Lock-Screen Visual Parity
 - **Current Codebase Finding:**

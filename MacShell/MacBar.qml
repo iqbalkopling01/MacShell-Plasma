@@ -14,6 +14,7 @@ import Quickshell.Services.Notifications
 import "EmojiData.js" as EmojiData
 import "I18n.js" as I18n
 import "Fonts.js" as Fonts
+import "Plasma/WindowTiling.js" as WindowTiling
 
 Scope {
     id: root
@@ -28,6 +29,10 @@ Scope {
     property bool barEnabled: true           // the menu bar strip itself
     // every part of the shell can be switched off on its own (the installer's feature picker writes these too)
     property bool spotlightEnabled: true     // Spotlight (the magnifier / its keybind)
+    property bool stageManagerEnabled: false // Opt-in Stage Manager left-edge strip (off by default)
+    property string lastTilePreset: ""
+    property string lastTileWindowId: ""
+    signal validationTileToggle(string mode)
     readonly property bool effectiveReduceMotion: reduceMotion || gaming
     property bool reduceMotion: false        // Spotlight: no pop / stagger / slide animations (settings.json: "reduceMotion": true)
     property bool ccEnabled: true            // Control Center
@@ -409,7 +414,7 @@ Scope {
     readonly property var settingKeys: ["barEnabled", "accent", "fontFamily", "barHeight", "uiScaleAuto", "uiScaleManual", "glassOpacity",
         "barStyle", "barGlass", "glassRendererMode", "glassVariant", "tahoeBarMig", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
         "showSeconds", "showBatteryPercent", "showTray", "showSearch",
-        "spotlightEnabled", "reduceMotion", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "terminal", "launcher",
+        "spotlightEnabled", "stageManagerEnabled", "reduceMotion", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "terminal", "launcher",
         "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "clipRetention", "emojiRecent", "screenshotDir", "screenshotDesktop", "screenshotSave", "screenshotClipboard", "screenshotNotify", "captureTimerSec", "captureShowPointer", "nightTemp", "ccControls", "ccPos", "ccSizes", "ccMigRec", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
         "lockClockStyle", "switcherStyle", "lockClockFont", "lockClockWeight", "lockClockMaterial", "lockClockIntensity", "lockClockTint", "lockClockDate", "autoContrast", "wallpaperAppearance", "wpPairLight", "wpPairDark", "wpPairExplicit",
         "nightOn", "keepAwake",
@@ -2277,8 +2282,17 @@ Scope {
     }
     readonly property var activeWin: PlasmaBackend.activeClient
     onActiveTlChanged: swTrack()
-    readonly property var menuTitles: [{id:"apple",label:""}, {id:"app",label:appName,bold:true}].concat(
-        PlasmaAppMenu.titles.map(function(item) {return {id:"native:"+item.id,label:item.label};}))
+    readonly property var menuTitles: {
+        var base = [{id:"apple",label:""}, {id:"app",label:appName,bold:true}];
+        var hasWindowMenu = false;
+        var nativeMenus = PlasmaAppMenu.titles.map(function(item) {
+            if (String(item.label || "").replace(/&/g, "").trim().toLowerCase() === "window") hasWindowMenu = true;
+            return {id:"native:"+item.id,label:item.label};
+        });
+        base = base.concat(nativeMenus);
+        if (activeTl && !hasWindowMenu) base.push({id:"window", label:"Window"});
+        return base;
+    }
 
 
     // audio
@@ -3814,6 +3828,37 @@ Scope {
         if (value !== undefined) request.value = value;
         PlasmaBackend.action(request);
     }
+    function tileActiveWindow(preset) {
+        if (PlasmaBackend.screenLocked) return false;
+        var window = root.activeTl || PlasmaBackend.windowFor(PlasmaBackend.lastActiveWindowId);
+        if (!window || !preset) return false;
+        var dockInset = (hub && hub.dock && hub.dock.dockEnabled) ? 68 : 0;
+        var ok = window.tile(preset, {margin: 8, topInset: root.barH, bottomInset: dockInset});
+        if (ok) {
+            root.lastTilePreset = String(preset);
+            root.lastTileWindowId = window.windowId;
+        }
+        return ok;
+    }
+    IpcHandler {
+        target: "tiling"
+        function toggle(): void { root.validationTileToggle("toggle"); }
+        function open(): void { root.validationTileToggle("open"); }
+        function close(): void { root.validationTileToggle("close"); }
+        function snap(preset: string): bool { return root.tileActiveWindow(preset); }
+        function state(): string {
+            var w = root.activeTl || PlasmaBackend.windowFor(PlasmaBackend.lastActiveWindowId);
+            return JSON.stringify({
+                open: root.tilePopoverOpen,
+                windowId: w ? w.windowId : "",
+                canRestoreTile: w ? w.canRestoreTile : false,
+                lastPreset: root.lastTilePreset,
+                lastWindowId: root.lastTileWindowId,
+                stageManagerEnabled: root.stageManagerEnabled
+            });
+        }
+    }
+    property bool tilePopoverOpen: false
     function mchk(label, shortcut, checked, run) { return { kind: "item", label: label, shortcut: shortcut || "", run: run, checked: checked === true }; }
     function dis(item, off) { if (off) item.disabled = true; return item; }
 
@@ -4717,6 +4762,20 @@ Scope {
                 }));
                 m.push(mi("Search…", "", function() { root.search(); }));
             }
+        } else if (name === "window") {
+            m.push(dis(mi("Move & Resize…", "⌥⌘T", function() { root.validationTileToggle("open"); }), !window));
+            m.push(msep());
+            m.push(dis(mi("Tile Left Half", "←", function() { root.tileActiveWindow("left"); }), !window));
+            m.push(dis(mi("Tile Right Half", "→", function() { root.tileActiveWindow("right"); }), !window));
+            m.push(dis(mi("Center", "C", function() { root.tileActiveWindow("center"); }), !window));
+            m.push(dis(mi("Fill", "F", function() { root.tileActiveWindow("fill"); }), !window));
+            m.push(dis(mi("Restore", "R", function() { root.tileActiveWindow("restore"); }), !window || !window.canRestoreTile));
+            m.push(msep());
+            m.push(dis(mi("Minimize", "", function() { root.windowAction("minimize", true); }), !window || !window.canMinimize));
+            m.push(dis(mi("Zoom", "", function() { root.windowAction("maximize", "toggle"); }), !window || !window.canMaximize));
+            m.push(dis(mi("Enter Full Screen", "", function() { root.windowAction("fullscreen", "toggle"); }), !window || !window.canFullscreen));
+            m.push(msep());
+            m.push(mchk("Stage Manager", "", root.stageManagerEnabled, function() { root.stageManagerEnabled = !root.stageManagerEnabled; }));
         }
         return m;
     }
@@ -5624,7 +5683,7 @@ Scope {
 
             WlrLayershell.namespace: "macshell-plasma-bar"
             WlrLayershell.layer: WlrLayer.Top
-            WlrLayershell.keyboardFocus: ((ui.pop === "wifi" || (ui.pop === "cc" && ui.ccPage === "wifi")) && ui.wifiPrompt !== "") ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: (ui.pop === "tile" || ((ui.pop === "wifi" || (ui.pop === "cc" && ui.ccPage === "wifi")) && ui.wifiPrompt !== "")) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             mask: Region { item: maskItem; Region { item: toastMask } }
 
@@ -5641,6 +5700,7 @@ Scope {
                 property real menuDropY: 3
                 property real menuDropH: 22
                 property real trayX: 0
+                property real tileX: 84
                 property var menuModel: []
                 property string armed: ""
                 property int calYear: 2026
@@ -5878,7 +5938,7 @@ Scope {
                 }
                 // bounding box of all glass that is on screen right now (popovers, notification popups) + a refraction margin
                 readonly property rect glassRect: {
-                    var items = [menuPop, cc, cal, wifiPop, btPop, trayPop, notifPop, toastArea, volPop, kbPop, batPop, liveActivityPop], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
+                    var items = [menuPop, tilePop, cc, cal, wifiPop, btPop, trayPop, notifPop, toastArea, volPop, kbPop, batPop, liveActivityPop], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
                     for (var i = 0; i < items.length; i++) {
                         var it = items[i];
                         if (!it.visible) continue;
@@ -5888,12 +5948,18 @@ Scope {
                     return any ? Qt.rect(x0 - 64, y0 - 64, x1 - x0 + 128, y1 - y0 + 128) : Qt.rect(0, 0, 0, 0);
                 }
                 readonly property bool isMenu: pop.indexOf("native:") === 0 || ["apple", "app", "file", "edit", "view", "window", "help"].indexOf(pop) >= 0
-                readonly property bool anyVisible: menuPop.visible || cc.visible || cal.visible || wifiPop.visible || btPop.visible || trayPop.visible || notifPop.visible || toastArea.visible || volPop.visible || kbPop.visible || batPop.visible || liveActivityPop.visible
+                readonly property bool anyVisible: menuPop.visible || tilePop.visible || cc.visible || cal.visible || wifiPop.visible || btPop.visible || trayPop.visible || notifPop.visible || toastArea.visible || volPop.visible || kbPop.visible || batPop.visible || liveActivityPop.visible
                 onAnyVisibleChanged: root.popCount += (anyVisible ? 1 : -1)
                 Connections {
                     target: root
                     function onLiveActivitiesChanged() {
                         if (ui.pop === "liveactivity" && root.liveActivities.length === 0) ui.pop = "";
+                    }
+                }
+                Connections {
+                    target: PlasmaBackend
+                    function onScreenLockedChanged() {
+                        if (PlasmaBackend.screenLocked && ui.pop === "tile") ui.pop = "";
                     }
                 }
                 onPopChanged: {
@@ -5913,6 +5979,8 @@ Scope {
                     if (pop === "battery") { root.refreshPowerProfile(); if (root.kdeConnectAvailable) kcRefreshDelay.restart(); }
                     if (pop === "cc" && root.kdeConnectAvailable) { kcRefreshDelay.restart(); }
                     if (pop === "liveactivity" && root.kdeConnectAvailable) { kcRefreshDelay.restart(); }
+                    if (ui.toastScreen) root.tilePopoverOpen = (pop === "tile");
+                    if (pop === "tile") Qt.callLater(function () { if (ui.pop === "tile") tilePop.forceActiveFocus(); });
                     if (pop === "spot") {
                         var previous = PlasmaBackend.activeWindowId || PlasmaBackend.lastActiveWindowId;
                         var previousWindow = PlasmaBackend.windowObjects[previous];
@@ -6031,6 +6099,23 @@ Scope {
                         if (name === "") ui.pop = "";
                         else if (ui.pop !== name) ui.openPop(name, name === "apple" ? 12 : ui.width - 280);
                         validationGeometryTimer.restart();
+                    }
+                    function onValidationTileToggle(mode) {
+                        if (!ui.toastScreen) return;
+                        if (mode === "close") { if (ui.pop === "tile") ui.pop = ""; return; }
+                        if (PlasmaBackend.screenLocked) return;
+                        if (mode === "open") {
+                            var px = greenTileBtn.visible ? greenTileBtn.mapToItem(ui, 0, 0).x : 84;
+                            ui.tileX = px;
+                            ui.pop = "tile";
+                            return;
+                        }
+                        if (ui.pop === "tile") ui.pop = "";
+                        else {
+                            var tx = greenTileBtn.visible ? greenTileBtn.mapToItem(ui, 0, 0).x : 84;
+                            ui.tileX = tx;
+                            ui.pop = "tile";
+                        }
                     }
                 }
                 Timer {
@@ -6443,6 +6528,59 @@ Scope {
                                         var a = mt.mapToItem(ui, 1, 3), b = mt.mapToItem(ui, mt.width - 1, mt.height - 3);
                                         ui.hoverPop(mt.modelData.id, a.x, Math.max(0, b.x - a.x), a.y, Math.max(0, b.y - a.y));
                                     }
+                                }
+                            }
+                        }
+                        // Tahoe green traffic-light Move & Resize trigger (hover dwell or click)
+                        Item {
+                            id: greenTileBtn
+                            visible: root.barWidgetEnabled("appMenus") && root.activeTl !== null
+                            width: 24
+                            height: 28
+                            Timer {
+                                id: greenHoverTimer
+                                interval: 240
+                                onTriggered: {
+                                    if (greenTileHover.hovered && root.activeTl) {
+                                        ui.tileX = greenTileBtn.mapToItem(ui, 0, 0).x;
+                                        ui.pop = "tile";
+                                    }
+                                }
+                            }
+                            HoverHandler {
+                                id: greenTileHover
+                                onHoveredChanged: {
+                                    if (hovered) greenHoverTimer.restart();
+                                    else greenHoverTimer.stop();
+                                }
+                            }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 20; height: 20; radius: 6
+                                color: (ui.pop === "tile" || greenTileHover.hovered) ? bpal.hover : "transparent"
+                            }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 12; height: 12; radius: 6
+                                color: "#28C840"
+                                border.width: 1
+                                border.color: root.barTextDark ? Qt.rgba(0, 0.36, 0.08, 0.35) : Qt.rgba(1, 1, 1, 0.28)
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: greenTileHover.hovered || ui.pop === "tile"
+                                    text: "⤢"
+                                    font.pixelSize: 8
+                                    font.bold: true
+                                    color: "#0A4D16"
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    greenHoverTimer.stop();
+                                    ui.tileX = greenTileBtn.mapToItem(ui, 0, 0).x;
+                                    ui.pop = (ui.pop === "tile") ? "" : "tile";
                                 }
                             }
                         }
@@ -7767,7 +7905,7 @@ Scope {
                     // a menu / popover open where the notifications are: they slide down below it, and back up after
                     readonly property real popBottom: {
                         if (ui.pop === "" || ui.pop === "spot") return 0;
-                        var items = [menuPop, cc, cal, wifiPop, trayPop, volPop, kbPop, batPop, liveActivityPop], b = 0;
+                        var items = [menuPop, tilePop, cc, cal, wifiPop, trayPop, volPop, kbPop, batPop, liveActivityPop], b = 0;
                         for (var i = 0; i < items.length; i++) {
                             var it = items[i];
                             if (!it || !it.visible) continue;
@@ -8154,6 +8292,238 @@ Scope {
                         }
                     }
                     }
+                    }
+                }
+
+                // ═════════ Tahoe Window -> Move & Resize glass popover (P2.1) ═════════
+                Item {
+                    id: tilePop
+                    z: 10
+                    width: 248
+                    height: tileCol.implicitHeight + 20
+                    x: Math.max(8, Math.min(ui.width - width * root.barPopupScale - 8, ui.tileX - 10))
+                    y: root.barH + 6
+                    focus: ui.pop === "tile"
+                    Spring {
+                        id: tileSpring
+                        target: ui.pop === "tile" ? 1 : 0
+                        response: ui.pop === "tile" ? 0.18 : 0.12
+                        damping: 0.94
+                        animated: win.visible && !root.effectiveReduceMotion && !PlasmaVisuals.reducedMotion && !PlasmaVisuals.gaming
+                    }
+                    opacity: Math.max(0, Math.min(1, tileSpring.value * 1.6))
+                    visible: opacity > 0.002
+                    onVisibleChanged: if (visible && ui.pop === "tile") forceActiveFocus()
+                    scale: root.barPopupScale * (0.97 + 0.03 * tileSpring.value)
+                    transformOrigin: Item.TopLeft
+
+                    function applyTile(preset) {
+                        var ok = root.tileActiveWindow(preset);
+                        if (ok) ui.pop = "";
+                    }
+                    Keys.onPressed: ev => {
+                        if (ui.pop !== "tile") return;
+                        var k = ev.key;
+                        if (k === Qt.Key_Escape) { ui.pop = ""; ev.accepted = true; }
+                        else if (k === Qt.Key_Left || k === Qt.Key_H) { applyTile("left"); ev.accepted = true; }
+                        else if (k === Qt.Key_Right || k === Qt.Key_L) { applyTile("right"); ev.accepted = true; }
+                        else if (k === Qt.Key_Up || k === Qt.Key_K) { applyTile("top"); ev.accepted = true; }
+                        else if (k === Qt.Key_Down || k === Qt.Key_J) { applyTile("bottom"); ev.accepted = true; }
+                        else if (k === Qt.Key_1) { applyTile("topLeft"); ev.accepted = true; }
+                        else if (k === Qt.Key_2) { applyTile("topRight"); ev.accepted = true; }
+                        else if (k === Qt.Key_3) { applyTile("bottomLeft"); ev.accepted = true; }
+                        else if (k === Qt.Key_4) { applyTile("bottomRight"); ev.accepted = true; }
+                        else if (k === Qt.Key_C) { applyTile("center"); ev.accepted = true; }
+                        else if (k === Qt.Key_F) { applyTile("fill"); ev.accepted = true; }
+                        else if (k === Qt.Key_R) {
+                            var w = root.activeTl || PlasmaBackend.windowFor(PlasmaBackend.lastActiveWindowId);
+                            if (w && w.canRestoreTile) applyTile("restore");
+                            ev.accepted = true;
+                        }
+                    }
+
+                    NativeGlassMaterial {
+                        anchors.fill: parent
+                        windowHost: win
+                        cornerR: 15
+                        dark: root.panelDarkMode
+                        tint: root.panelDarkMode ? Math.max(root.glassOpacity, 0.55) : root.glassOpacity
+                        role: "menu"
+                        shadowAmount: 0.4
+                    }
+                    MenuBorder {
+                        z: 2
+                        anchors.fill: parent
+                        cornerR: 15
+                        dark: root.panelDarkMode
+                        tint: root.menuBorderColor
+                    }
+
+                    Column {
+                        id: tileCol
+                        x: 10; y: 10
+                        width: parent.width - 20
+                        spacing: 8
+
+                        Text {
+                            text: I18n.tr("Move & Resize")
+                            font.family: root.fontForWeight(Font.DemiBold, pal.fam)
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            color: pal.fg2
+                        }
+
+                        // Halves row (4 miniature schematic cards)
+                        Row {
+                            spacing: 6
+                            Repeater {
+                                model: WindowTiling.HALF_PRESETS
+                                delegate: Rectangle {
+                                    id: halfBtn
+                                    required property var modelData
+                                    width: 52; height: 34; radius: 8
+                                    color: halfMa.containsMouse ? pal.hover : (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06))
+                                    border.width: 1
+                                    border.color: halfMa.containsMouse ? pal.accent : (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.10))
+                                    // Miniature screen outline + active tile half
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 30; height: 18; radius: 3
+                                        color: "transparent"
+                                        border.width: 1
+                                        border.color: pal.fg3
+                                        Rectangle {
+                                            readonly property string pid: halfBtn.modelData.id
+                                            x: pid === "right" ? 15 : 2
+                                            y: pid === "bottom" ? 9 : 2
+                                            width: (pid === "left" || pid === "right") ? 13 : 26
+                                            height: (pid === "top" || pid === "bottom") ? 7 : 14
+                                            radius: 1.5
+                                            color: halfMa.containsMouse ? pal.accent : pal.fg
+                                        }
+                                    }
+                                    MouseArea {
+                                        id: halfMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: tilePop.applyTile(halfBtn.modelData.id)
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: I18n.tr("Quarters")
+                            font.family: root.fontForWeight(Font.DemiBold, pal.fam)
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            color: pal.fg2
+                        }
+
+                        // Quarters row (4 miniature schematic cards)
+                        Row {
+                            spacing: 6
+                            Repeater {
+                                model: WindowTiling.QUARTER_PRESETS
+                                delegate: Rectangle {
+                                    id: qBtn
+                                    required property var modelData
+                                    width: 52; height: 34; radius: 8
+                                    color: qMa.containsMouse ? pal.hover : (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06))
+                                    border.width: 1
+                                    border.color: qMa.containsMouse ? pal.accent : (root.panelDarkMode ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.10))
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 30; height: 18; radius: 3
+                                        color: "transparent"
+                                        border.width: 1
+                                        border.color: pal.fg3
+                                        Rectangle {
+                                            readonly property string pid: qBtn.modelData.id
+                                            x: (pid === "topRight" || pid === "bottomRight") ? 15 : 2
+                                            y: (pid === "bottomLeft" || pid === "bottomRight") ? 9 : 2
+                                            width: 13; height: 7; radius: 1.5
+                                            color: qMa.containsMouse ? pal.accent : pal.fg
+                                        }
+                                    }
+                                    MouseArea {
+                                        id: qMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: tilePop.applyTile(qBtn.modelData.id)
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle { width: parent.width; height: 1; color: pal.sep }
+
+                        // Center, Fill, Restore action rows
+                        Repeater {
+                            model: WindowTiling.ACTION_PRESETS
+                            delegate: Rectangle {
+                                id: actRow
+                                required property var modelData
+                                readonly property var targetWin: root.activeTl || PlasmaBackend.windowFor(PlasmaBackend.lastActiveWindowId)
+                                readonly property bool off: !targetWin || (modelData.id === "restore" && !targetWin.canRestoreTile)
+                                width: tileCol.width; height: 28; radius: 7
+                                color: (!off && actMa.containsMouse) ? pal.accent : "transparent"
+                                Text {
+                                    anchors.left: parent.left; anchors.leftMargin: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: I18n.tr(actRow.modelData.label)
+                                    font.family: pal.fam; font.pixelSize: 13
+                                    color: actRow.off ? pal.fg3 : (actMa.containsMouse ? "white" : pal.fg)
+                                }
+                                Text {
+                                    anchors.right: parent.right; anchors.rightMargin: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: actRow.modelData.keyHint
+                                    font.family: pal.fam; font.pixelSize: 11
+                                    color: actRow.off ? pal.fg3 : (actMa.containsMouse ? Qt.rgba(1, 1, 1, 0.85) : pal.fg2)
+                                }
+                                MouseArea {
+                                    id: actMa
+                                    anchors.fill: parent
+                                    enabled: !actRow.off
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: tilePop.applyTile(actRow.modelData.id)
+                                }
+                            }
+                        }
+
+                        Rectangle { width: parent.width; height: 1; color: pal.sep }
+
+                        // Opt-in Stage Manager toggle row
+                        Rectangle {
+                            width: tileCol.width; height: 28; radius: 7
+                            color: smRowMa.containsMouse ? pal.hover : "transparent"
+                            Text {
+                                anchors.left: parent.left; anchors.leftMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: I18n.tr("Stage Manager")
+                                font.family: pal.fam; font.pixelSize: 13
+                                color: pal.fg
+                            }
+                            Text {
+                                anchors.right: parent.right; anchors.rightMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: root.stageManagerEnabled ? I18n.tr("On") : I18n.tr("Off")
+                                font.family: root.fontForWeight(Font.DemiBold, pal.fam)
+                                font.pixelSize: 12
+                                color: root.stageManagerEnabled ? pal.accent : pal.fg2
+                            }
+                            MouseArea {
+                                id: smRowMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.stageManagerEnabled = !root.stageManagerEnabled
+                            }
+                        }
                     }
                 }
 

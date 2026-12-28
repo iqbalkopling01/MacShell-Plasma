@@ -20,6 +20,7 @@ QtObject {
     readonly property bool canMaximize: state.canMaximize === true
     readonly property bool canClose: state.canClose === true
     readonly property bool canFullscreen: state.canFullscreen === true
+    readonly property bool canRestoreTile: state.canRestoreTile === true
     readonly property bool onAllDesktops: state.onAllDesktops === true
     readonly property bool visible: state.visible === true
     readonly property bool onCurrentActivity: state.onCurrentActivity !== false
@@ -50,5 +51,13 @@ QtObject {
     function setFullscreen(value) {
         if (backend && windowId && (canFullscreen || value === false || (value === "toggle" && fullscreen)))
             backend.action({action: "fullscreen", windowId: windowId, value: value});
+    }
+    function tile(preset, opts) {
+        if (!backend || !windowId || !preset) return false;
+        var req = {action: "tile", windowId: windowId, preset: String(preset)};
+        if (opts && opts.margin !== undefined) req.margin = Number(opts.margin);
+        if (opts && opts.topInset !== undefined) req.topInset = Number(opts.topInset);
+        if (opts && opts.bottomInset !== undefined) req.bottomInset = Number(opts.bottomInset);
+        return backend.action(req);
     }
 }
