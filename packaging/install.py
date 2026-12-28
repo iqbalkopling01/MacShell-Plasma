@@ -401,6 +401,14 @@ def uninstall(paths: dict[str, Path], *, dry_run: bool = False) -> None:
                       MACSHELL_PLASMA_CONFIG_DIR=str(paths["settings"]))
         subprocess.run([sys.executable, str(wp_helper), "wallpaper", "--restore"], env=wp_env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    pmc_helper = paths["data"] / "integrations/portal_menu_consistency.py"
+    pmc_lease = paths["state"] / "portal-menu-lease.json"
+    if pmc_helper.is_file() and pmc_lease.is_file():
+        pmc_env = dict(os.environ,
+                       XDG_CONFIG_HOME=str(paths["settings"].parent),
+                       XDG_STATE_HOME=str(paths["state"].parent))
+        subprocess.run([sys.executable, str(pmc_helper), "restore"], env=pmc_env,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     with installation_lock(paths):
         current = load_manifest(paths)
         if not current:

@@ -162,6 +162,7 @@ Comparing the full `v0.2.0` codebase (`MacShell/*.qml`, `effects/macshell-refrac
 
 ### P2.4 — Native Portal Dialog & Context-Menu Consistency Guide / Helper
 - **Scope:** Optional KDE-guarded session helper ensuring Chrome/Helium/Electron use `xdg-desktop-portal-kde` native file pickers (`GTK_USE_PORTAL=1` opt-in) and aligning Breeze/Darkly popup corner radii and margins with MacShell's menu chrome.
+- **Status (`0.3.0`):** Implemented & verified (`integrations/portal_menu_consistency.py`, `integrations/appearance.py` consistency hooks, `packaging/install.py` uninstall CAS restore, `integrations/README.md` guide; unit + Niri/Hyprland no-op + CAS external-edit preservation + isolated real-`kwriteconfig6`/temp-HOME install/uninstall cycle PASS). Main-desktop acceptance: NOT TESTED.
 
 ---
 
