@@ -158,6 +158,7 @@ Comparing the full `v0.2.0` codebase (`MacShell/*.qml`, `effects/macshell-refrac
 - **Current Codebase Finding:**
   - `MacShell/ExtraWidgets.qml` contains dormant **Batteries**, **Notes**, **Reminders**, and **Photos** widgets not exposed in `WidgetVisual.qml`, and `MacWidgets.qml:48` hardcodes `darkGlass: true`.
 - **Scope:** Enable **Batteries** (Laptop UPower + Bluetooth + KDE Connect Phone rings) and local **Notes / Reminders** in `WidgetVisual.qml`, and allow desktop widgets to follow Light / Dark / Clear Tahoe glass modes.
+- **Status (`0.3.0`):** Implemented & nested KWin 6.8.3 verified (`WidgetData.js`, `ExtraWidgets.qml`, `WidgetVisual.qml`, `MacWidgets.qml`, `MacDock.qml`, `Desktop.qml`; hardcoded `darkGlass` removed, offline-first local `notes.md`/`reminders.md` persistence, UPower+KDE Connect battery rings with clean empty-state degradation, dynamic hit-test regions, 0 QML errors, 0 frames > 20ms). Main-desktop acceptance: NOT TESTED.
 
 ### P2.4 — Native Portal Dialog & Context-Menu Consistency Guide / Helper
 - **Scope:** Optional KDE-guarded session helper ensuring Chrome/Helium/Electron use `xdg-desktop-portal-kde` native file pickers (`GTK_USE_PORTAL=1` opt-in) and aligning Breeze/Darkly popup corner radii and margins with MacShell's menu chrome.

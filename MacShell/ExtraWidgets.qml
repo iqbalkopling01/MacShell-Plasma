@@ -10,6 +10,7 @@ import Quickshell.Io
 import Quickshell.Services.UPower
 import "I18n.js" as I18n
 import "Fonts.js" as Fonts
+import "Plasma/WidgetData.js" as WidgetData
 
 Item {
     id: root
@@ -22,6 +23,8 @@ Item {
     readonly property color accent: hub && hub.dock ? hub.dock.accent : "#0A84FF"
     readonly property string cfgDir: host ? host.configDir : PlasmaBackend.configRoot + "/widgets"
     readonly property bool asleep: false
+    property int reminderInputCount: 0
+    readonly property bool reminderInputActive: reminderInputCount > 0
     property var stockSymbols: ["AAPL", "NVDA", "^GSPC", "BTC-USD"]
     // data is only fetched for widgets that are on the desktop
     function wants(type) { return host ? (host.rev >= 0 && host.count(type) > 0) : false; }
@@ -54,14 +57,10 @@ Item {
     FileView { id: remFile; path: root.cfgDir + "/reminders.md"; watchChanges: true; printErrors: false; onFileChanged: reload()
                onLoadFailed: error => { if (error === FileViewError.FileNotFound) setText("- [ ] Try the new widgets\n- [x] Install MacShell\n- [ ] Click a circle to tick it off\n"); } }
     readonly property string notesText: notesFile.loaded ? notesFile.text() : ""
-    readonly property var reminders: {
-        var t = remFile.loaded ? remFile.text() : "", out = [], l = t.split("\n");
-        for (var i = 0; i < l.length; i++) {
-            var m = /^\s*[-*]\s*\[( |x|X)\]\s*(.*)$/.exec(l[i]);
-            if (m) out.push({ line: i, done: m[1] !== " ", text: m[2] });
-        }
-        return out;
+    function setNotesText(text) {
+        notesFile.setText(String(text || ""));
     }
+    readonly property var reminders: WidgetData.parseRemindersMarkdown(remFile.loaded ? remFile.text() : "")
     // The Repeater used to sit on the plain array, so rewriting the file rebuilt every row and the whole list
     // replayed its entry animation on every tick. This model is patched in place: only the row that changed moves.
     ListModel { id: remModel }
@@ -87,10 +86,7 @@ Item {
     onRemindersChanged: syncReminders()
     Component.onCompleted: syncReminders()
     function toggleReminder(lineNo) {
-        var l = remFile.text().split("\n");
-        if (lineNo < 0 || lineNo >= l.length) return;
-        l[lineNo] = /\[ \]/.test(l[lineNo]) ? l[lineNo].replace("[ ]", "[x]") : l[lineNo].replace(/\[(x|X)\]/, "[ ]");
-        remFile.setText(l.join("\n"));
+        remFile.setText(WidgetData.toggleReminderLine(remFile.loaded ? remFile.text() : "", lineNo));
         if (bar) bar.playSound("tink", 0.6);
     }
     function openFile(p) { Quickshell.execDetached(["xdg-open", p]); }
@@ -98,9 +94,7 @@ Item {
     function addReminder(text) {
         var t = String(text || "").trim();
         if (t === "") return;
-        var cur = remFile.loaded ? remFile.text() : "";
-        if (cur !== "" && cur.charAt(cur.length - 1) !== "\n") cur += "\n";
-        remFile.setText(cur + "- [ ] " + t + "\n");
+        remFile.setText(WidgetData.appendReminderLine(remFile.loaded ? remFile.text() : "", t));
         if (bar) bar.playSound("pop", 0.5);
     }
     function setReminderText(lineNo, text) {
@@ -133,21 +127,25 @@ Item {
     }
     Timer { interval: 15 * 60 * 1000; repeat: true; running: root.wantsPhotos && !root.asleep; onTriggered: root.photoIdx++ }
 
-    // batteries: this Mac + anything UPower knows about (headsets, mice, keyboards…)
+    // batteries: laptop + Bluetooth peripherals from UPower + paired reachable phones from KDE Connect.
+    // When neither daemon reports devices, returns [] so the widget degrades cleanly without fabricated data.
     readonly property var batteries: {
-        var out = [], ds = UPower.devices.values;
+        var upowerList = [];
+        var ds = (UPower && UPower.devices && UPower.devices.values) ? UPower.devices.values : [];
         for (var i = 0; i < ds.length; i++) {
             var d = ds[i];
-            if (!d.isPresent && !d.isLaptopBattery) continue;
-            if (d.type === UPowerDeviceType.LinePower) continue;
-            var p = d.percentage <= 1.0 ? d.percentage * 100 : d.percentage;
-            if (!(p >= 0)) continue;
-            out.push({ name: d.isLaptopBattery ? I18n.tr("MacBook") : (d.model || I18n.tr("Device")), pct: Math.round(p), laptop: d.isLaptopBattery,
-                       charging: d.state === UPowerDeviceState.Charging || d.state === UPowerDeviceState.FullyCharged,
-                       kind: d.isLaptopBattery ? "laptop" : (/head|cloud|buds|pods|ear/i.test(d.model || "") ? "headphones" : (/mouse/i.test(d.model || "") ? "mouse" : "device")) });
+            if (!d) continue;
+            upowerList.push({
+                isPresent: !!d.isPresent,
+                isLaptopBattery: !!d.isLaptopBattery,
+                isLinePower: d.type === UPowerDeviceType.LinePower,
+                percentage: d.percentage,
+                model: d.model || "",
+                charging: d.state === UPowerDeviceState.Charging || d.state === UPowerDeviceState.FullyCharged
+            });
         }
-        out.sort(function (a, b) { return (b.laptop ? 1 : 0) - (a.laptop ? 1 : 0); });
-        return out;
+        var kcList = (bar && bar.kdeConnectAvailable && Array.isArray(bar.kdeConnectDevices)) ? bar.kdeConnectDevices : [];
+        return WidgetData.mergeBatteryDevices(upowerList, kcList);
     }
 
 
@@ -194,6 +192,7 @@ Item {
             else if (k === "laptop") { c.strokeStyle = wi.color; c.lineWidth = 1.4; c.beginPath(); c.rect(3.5, 4, 11, 7.6); c.stroke(); c.beginPath(); c.moveTo(1.5, 14); c.lineTo(16.5, 14); c.stroke(); }
             else if (k === "headphones") { c.strokeStyle = wi.color; c.lineWidth = 1.5; c.beginPath(); c.arc(9, 10, 6, PI, 0); c.stroke(); c.fillStyle = wi.color; c.fillRect(2.4, 10, 2.8, 5); c.fillRect(12.8, 10, 2.8, 5); }
             else if (k === "mouse") { c.strokeStyle = wi.color; c.lineWidth = 1.4; c.beginPath(); c.moveTo(9, 2.5); c.arcTo(14, 2.5, 14, 8, 4.5); c.arcTo(14, 15.5, 9, 15.5, 4.5); c.arcTo(4, 15.5, 4, 8, 4.5); c.arcTo(4, 2.5, 9, 2.5, 4.5); c.stroke(); c.beginPath(); c.moveTo(9, 3); c.lineTo(9, 7); c.stroke(); }
+            else if (k === "phone") { c.strokeStyle = wi.color; c.lineWidth = 1.4; c.beginPath(); c.roundedRect ? c.roundedRect(5, 2.2, 8, 13.6, 1.8, 1.8) : c.rect(5, 2.2, 8, 13.6); c.stroke(); c.fillStyle = wi.color; c.fillRect(7.6, 13.4, 2.8, 1.0); }
             else { c.strokeStyle = wi.color; c.lineWidth = 1.4; c.beginPath(); c.rect(3, 5, 12, 8); c.stroke(); }
         }
     }
@@ -224,16 +223,34 @@ Item {
             readonly property var ctx: parent ? parent.ctx : null
             readonly property bool med: ctx && ctx.size !== "s"
             readonly property var list: root.batteries
+            readonly property color trackColor: (ctx && !ctx.dark) ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16)
             function ringColor(b) { return ctx && ctx.mono ? ctx.fg : (b.pct <= 20 && !b.charging ? "#FF453A" : "#30D158"); }
+            // Clean empty state when UPower and KDE Connect report no battery devices (no fabricated 0% rings).
+            Column {
+                visible: list.length === 0
+                anchors.centerIn: parent
+                width: parent.width - 12
+                spacing: 6
+                WIcon { anchors.horizontalCenter: parent.horizontalCenter; width: 24; height: 24; kind: "laptop"; color: ctx ? ctx.fg2 : "gray"; tinted: true }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: I18n.tr("No battery devices")
+                    color: ctx ? ctx.fg2 : "gray"
+                    font.family: root.fam
+                    font.pixelSize: 12
+                }
+            }
             // small: up to four rings
             Grid {
-                visible: !parent.med
+                visible: !parent.med && list.length > 0
                 anchors.centerIn: parent
                 // one battery is a single column, otherwise the empty second column throws the ring off centre
                 columns: Math.min(2, Math.max(1, Math.min(4, list.length)))
                 spacing: 14
                 Repeater {
-                    model: Math.max(1, Math.min(4, list.length))
+                    model: Math.min(4, list.length)
                     delegate: Item {
                         required property int index
                         readonly property var b: list[index]
@@ -242,11 +259,12 @@ Item {
                             anchors.fill: parent
                             property real pct: b ? b.pct : 0
                             property color col: b ? ringColor(b) : "gray"
-                            onPctChanged: requestPaint(); onColChanged: requestPaint()
+                            property color track: trackColor
+                            onPctChanged: requestPaint(); onColChanged: requestPaint(); onTrackChanged: requestPaint()
                             onPaint: {
                                 var c = getContext("2d"); c.reset(); var r = width / 2 - 3;
                                 c.lineWidth = 5; c.lineCap = "round";
-                                c.strokeStyle = Qt.rgba(1, 1, 1, 0.16); c.beginPath(); c.arc(width / 2, height / 2, r, 0, Math.PI * 2); c.stroke();
+                                c.strokeStyle = track; c.beginPath(); c.arc(width / 2, height / 2, r, 0, Math.PI * 2); c.stroke();
                                 c.strokeStyle = col; c.beginPath(); c.arc(width / 2, height / 2, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct / 100); c.stroke();
                             }
                         }
@@ -262,7 +280,7 @@ Item {
             }
             // medium: list rows
             Column {
-                visible: parent.med
+                visible: parent.med && list.length > 0
                 anchors.fill: parent
                 spacing: 8
                 Repeater {
@@ -271,13 +289,13 @@ Item {
                         required property int index
                         readonly property var b: list[index]
                         width: parent.width; height: 26
-                        WIcon { anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; kind: b.kind; color: ctx ? ctx.fg : "white"; tinted: true }
-                        Text { x: 32; anchors.verticalCenter: parent.verticalCenter; width: 110; elide: Text.ElideRight; text: b.name; color: ctx ? ctx.fg : "white"; font.family: Fonts.forWeight(Font.DemiBold, root.fam); font.pixelSize: 13; font.weight: Font.DemiBold }
+                        WIcon { anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; kind: b ? b.kind : "device"; color: ctx ? ctx.fg : "white"; tinted: true }
+                        Text { x: 32; anchors.verticalCenter: parent.verticalCenter; width: 110; elide: Text.ElideRight; text: b ? b.name : ""; color: ctx ? ctx.fg : "white"; font.family: Fonts.forWeight(Font.DemiBold, root.fam); font.pixelSize: 13; font.weight: Font.DemiBold }
                         Rectangle {
-                            x: 150; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 150 - 54; height: 7; radius: 3.5; color: Qt.rgba(1, 1, 1, 0.16)
-                            Rectangle { width: parent.width * b.pct / 100; height: parent.height; radius: 3.5; color: ringColor(b) }
+                            x: 150; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 150 - 54; height: 7; radius: 3.5; color: trackColor
+                            Rectangle { width: parent.width * (b ? b.pct : 0) / 100; height: parent.height; radius: 3.5; color: b ? ringColor(b) : "gray" }
                         }
-                        Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: (b.charging ? "⚡" : "") + b.pct + "%"; color: ctx ? ctx.fg : "white"; font.family: Fonts.forWeight(Font.DemiBold, root.fam); font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: b ? ((b.charging ? "⚡" : "") + b.pct + "%") : ""; color: ctx ? ctx.fg : "white"; font.family: Fonts.forWeight(Font.DemiBold, root.fam); font.pixelSize: 13; font.weight: Font.DemiBold }
                     }
                 }
             }
@@ -287,12 +305,13 @@ Item {
         id: cNotes
         Item {
             readonly property var ctx: parent ? parent.ctx : null
+            readonly property color noteAccent: (ctx && ctx.mono) ? ctx.fg : ((ctx && !ctx.dark) ? "#B27B00" : "#FFD60A")
             Row {
                 id: nHead
                 spacing: 6
-                Rectangle { width: 18; height: 18; radius: 5; color: ctx && ctx.mono ? ctx.fg : "#FFD60A"; anchors.verticalCenter: parent.verticalCenter
+                Rectangle { width: 18; height: 18; radius: 5; color: noteAccent; anchors.verticalCenter: parent.verticalCenter
                             Rectangle { x: 3; y: 4; width: 12; height: 1.6; color: ctx && ctx.mono ? root.accent : "white" } }
-                Text { text: I18n.tr("Notes"); color: ctx && ctx.mono ? ctx.fg : "#FFD60A"; font.family: Fonts.forWeight(Font.Bold, root.fam); font.pixelSize: 14; font.weight: Font.Bold }
+                Text { text: I18n.tr("Notes"); color: noteAccent; font.family: Fonts.forWeight(Font.Bold, root.fam); font.pixelSize: 14; font.weight: Font.Bold }
             }
             Text {
                 y: nHead.height + 8
@@ -354,7 +373,7 @@ Item {
                 MorphText {
                     id: cnt
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                    text: parent.parent.open.length; duration: 420; animateWidth: false
+                    text: String(parent.parent.open.length); duration: 420; animateWidth: false
                     color: blue; font.family: Fonts.forWeight(Font.Bold, root.fam); font.pixelSize: 22; font.weight: Font.Bold
                 }
                 // + — add one without leaving the widget. It lives beside the count, never on top of it,
@@ -383,6 +402,15 @@ Item {
             }
             property bool adding: false
             property int editingLine: -1
+            readonly property bool inputWanted: !root.editing && (adding || editingLine >= 0)
+            property bool _heldInput: false
+            onInputWantedChanged: {
+                if (inputWanted && !_heldInput) { _heldInput = true; root.reminderInputCount++; }
+                else if (!inputWanted && _heldInput) { _heldInput = false; root.reminderInputCount = Math.max(0, root.reminderInputCount - 1); }
+            }
+            Component.onDestruction: {
+                if (_heldInput) { _heldInput = false; root.reminderInputCount = Math.max(0, root.reminderInputCount - 1); }
+            }
             Flickable {
                 id: remFlick
                 y: rHead.height + 6
@@ -531,8 +559,9 @@ Item {
                 }
               }
             }
-            // the header opens the Reminders app, not a text editor
+            // the header opens the Reminders file when clicked outside the + button (z: -1 keeps addBtn clickable)
             MouseArea {
+                z: -1
                 anchors.fill: rHead; enabled: !root.editing; cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     root.openFile(root.cfgDir + "/reminders.md");
