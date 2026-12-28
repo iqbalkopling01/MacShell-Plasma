@@ -18,14 +18,16 @@ Item {
     readonly property string statusText: error || (!available ? "Unavailable" : busy ? "Applying…" :
         externallyManaged ? "Paused by Plasma" : effective ? "On" : "Off")
     function setManual(value) {
-        if (!available || busy) return;
+        if (!available) return;
+        confirm.stop();
         confirmationError = "";
         requested = value === true;
         backend.item.setManual(requested);
         if (!backend.item.error && effective !== requested) confirm.restart();
     }
     function setUntil(epochMs) {
-        if (!available || busy) return;
+        if (!available) return;
+        confirm.stop();
         confirmationError = "";
         var ms = Number(epochMs);
         requested = isFinite(ms) && ms > Date.now();
@@ -33,7 +35,8 @@ Item {
         if (!backend.item.error && effective !== requested) confirm.restart();
     }
     function setForDuration(durationMs) {
-        if (!available || busy) return;
+        if (!available) return;
+        confirm.stop();
         confirmationError = "";
         var ms = Number(durationMs);
         requested = isFinite(ms) && ms > 0;

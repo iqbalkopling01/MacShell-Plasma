@@ -798,6 +798,9 @@ assert.ok(source.includes('id: ccFocusPage'), 'Control Center must include ccFoc
 const dndSettingsSrc = fs.readFileSync(require('node:path').join(__dirname, '../../MacShell/Plasma/NativeDndSettings.qml'), 'utf8');
 assert.ok(dndSettingsSrc.includes('function setUntil('), 'NativeDndSettings must expose setUntil() wired to notificationsInhibitedUntil');
 assert.ok(dndSettingsSrc.includes('notificationsInhibitedUntil'), 'NativeDndSettings must write KDE NotificationManager notificationsInhibitedUntil');
+const nativeDndSrc = fs.readFileSync(require('node:path').join(__dirname, '../../MacShell/Plasma/NativeDnd.qml'), 'utf8');
+assert.doesNotMatch(nativeDndSrc, /function\s+setManual\s*\([^)]*\)\s*\{\s*if\s*\(!available\s*\|\|\s*busy\)/, 'NativeDnd.setManual must not silently drop Off/On changes while confirm timer is running');
+assert.doesNotMatch(nativeDndSrc, /function\s+setUntil\s*\([^)]*\)\s*\{\s*if\s*\(!available\s*\|\|\s*busy\)/, 'NativeDnd.setUntil must not silently drop preset changes while confirm timer is running');
 
 // Sprint 3 (P1.2 Step 3): Sound & Display subpages (Night Shift 2500K-6500K + Dark Mode + Sound outputs/inputs/apps)
 const nightCtx = vm.createContext({
