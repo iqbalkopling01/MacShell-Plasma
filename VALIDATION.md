@@ -1,3 +1,28 @@
+# Validation — 0.2.0 baseline & 0.3.0-rc main-desktop acceptance
+
+## 2026-12-28 0.3.0-rc main-desktop acceptance (`feat/0.3.0-tahoe-parity`)
+
+Main-desktop acceptance executed on live KDE Plasma `6.8.3` Wayland (`eDP-1 1920x1080@60.02`, Qt `6.12.1`, Quickshell `0.3.2`, Intel UHD G1) with reversible out-of-repo baseline backup and instant `Ctrl+Alt+Shift+G` fallback verified first. `PORT-VERSION` remains `0.2.0` (unreleased RC).
+
+- **P0.1 OSD suppression & adaptive HUD (`PASS`):** `integrations/osd_policy.py` CAS lease active (`leaseActive: true`, `plasmaOsdEnabled: false`), single Tahoe HUD verified Light/Dark, clean uninstall restore.
+- **P0.2 Borderless Menu Bar + Clear/Tinted (`PASS`):** Borderless bar + Clear/Tinted × Light/Dark + `Ctrl+Alt+Shift+G` Native Blur fallback verified live.
+- **P0.3 Liquid morphing & springs (`PASS` with secondary `.so` note):** Spotlight pill↔results morph, translucent previews, zero-FBO springs, and instant fallback verified live. Defect discovered after staging `0.3.0` `.so` (`advanced` mode clipping Spotlight `resPanel` body via `sub0` while suppressing Native Blur) was reproduced, isolated, fixed with regression tests (`167a4c8`), and re-verified live across `advanced`/`true-liquid-glass`/`native` × Light/Dark × Clear/Tinted. Secondary `OutputTransform::Normal` `subRects` Y-orientation fix for Apple Menu morph in `refraction.cpp` passed nested KWin `RunSelfTest()` (`normalSubRectsTopDown: true`) and is staged user-scoped (`eb588de3...`) awaiting next fresh login.
+- **P0.4 Fractional HiDPI `refraction.cpp` (`PASS`):** Live main-compositor `org.macshell.Refraction` `0.3.0` (`supportsFractionalScale: true`, `dual-kawase-v2`) verified with screenshots at `100%`, `125%`, `150%`, and `200%` (`eDP-1` scale cycling + restore to `1.0`), `0` QML errors, instant fallback.
+- **P1.1 Spotlight (`PASS`):** All 4 tabs, `Alt+1..4`, inline Klipper (`20` items), `search-local`, always-on calc (`60`) & SI/IEC conversions verified live; fixed Emoji `undefined` warnings (`0ff240c`) and `spSelectTab("home")` (`d449a3b`).
+- **P1.2 Control Center (`PASS`):** Real VLC MPRIS scrub (`30.3s`), Focus `1h → Off` DND inhibition + restore (fixed rapid-toggle timer drop in `fa68e58`), Sound/Display subpages, Night Shift `4500K↔5600K`, pin-to-menu-bar restart persistence, category rail verified live.
+- **P1.3 Capture & Recording HUD (`PARTIAL / BLOCKED`):** `Meta+Shift+5` HUD pill, Options popover, timer/pointer toggles, and real Spectacle full-screen/window screenshots `PASS`; unattended Wayland `RecordScreen` interactive screen-picker confirmation is `BLOCKED` (requires physical user click).
+- **P1.4 KDE Connect Continuity & Live Activities (`BLOCKED`):** `kdeconnect-cli -l` reported `0 devices found` (no paired reachable phone during session); unit/mocked/nested checks remain `PASS`, live phone actions remain `BLOCKED`.
+- **P1.5 Dynamic Tahoe Day/Night wallpaper (`PASS`):** Dark↔Light sync, custom wallpaper preservation, and exact CAS restore (`wallhaven-5gg359.jpg`) verified live.
+- **P2.1 Window Move & Resize + Stage Manager (`PASS`):** Live Halves/Quarters/Fill/Center tiling, exact prior-geometry Restore, and opt-in Stage Manager (4-stream cap, overlap/fullscreen auto-hide, clean disable) verified live.
+- **P2.2 Pure Qt 6 SDDM theme (`PASS` within scope):** Zero `Qt5Compat`, Qt 6.12 `qmllint`/`qmlcachegen`, Light/Dark offscreen renders, and user-scoped staging helper verified; host SDDM/PAM/KScreenLocker intentionally untouched.
+- **P2.3 Desktop Widgets graduation (`PASS`):** Graduated Batteries (live UPower Laptop 97%), local Notes, and Reminders verified Light/Dark/Clear and across shell restart.
+- **P2.4 Portal & menu-chrome helper (`PASS`):** Live opt-in `GTK_USE_PORTAL=1` + Breeze/Darkly menu-chrome CAS alignment + full restore verified.
+- **Performance (`PASS`):** `360` live samples `avg = 16.68 ms`, `0` frames > `20 ms`, `0` QML errors, `fullscreenSuspended = true`.
+- **Interactive lifecycle (`BLOCKED` unattended):** Physical password lock/unlock, live Niri/Hyprland session switch (`~/.config/niri` & `~/.config/hypr` confirmed untouched), and physical suspend/resume remain `BLOCKED` for interactive user confirmation (previously passed on 0.2.0 baseline).
+- **Quality gates (`PASS`):** `packaging/tests` (`45`), `integrations` (`185`), `backend/tests` (`62` private D-Bus), `7` JS contracts, `check-port.py` (Qt `6.12.1` `qmllint` + `qmlcachegen`), and `public_export.py --audit` all `PASS`.
+
+---
+
 # Validation — 0.2.0 public release
 
 Validation updated: 2026-12-11. **0.2.0 is ready for public source release on KDE Plasma Wayland 6.8.3 (Quickshell 0.3.2 + Qt 6.12.1): all seven mandatory main-desktop acceptance gates have passed.** Default installations use conservative native KWin blur (`Balanced`), while optional user-scoped `Ultra` refraction and clean-room MIT True Liquid Glass (`dual-kawase-v2`), Baloo-independent Spotlight folder search, persistent KDE GTK3/GTK4 traffic lights, and the dedicated Battery & Power Popover are all verified live on the main desktop.
