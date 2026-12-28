@@ -13550,7 +13550,7 @@ Scope {
                                 }
                                 Text {
                                     anchors.centerIn: parent
-                                    text: ec.modelData ? ec.modelData[0] : ""
+                                    text: (ec.modelData && ec.modelData[0] !== undefined) ? String(ec.modelData[0]) : ""
                                     font.family: root.emojiFont; font.pixelSize: 36
                                 }
                                 MouseArea {
@@ -13583,7 +13583,7 @@ Scope {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 180
                                 elide: Text.ElideRight
-                                text: emojiPanel.cur ? (emojiPanel.cur[0] + "  " + emojiPanel.cur[1]) : ""
+                                text: (emojiPanel.cur && emojiPanel.cur[0] !== undefined) ? (String(emojiPanel.cur[0]) + "  " + String(emojiPanel.cur[1] || "")) : ""
                                 color: panelPal.fg2
                                 font.family: root.fontForWeight(Font.Normal, panelPal.fam); font.pixelSize: 13
                             }
