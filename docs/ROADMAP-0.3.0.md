@@ -152,6 +152,7 @@ Comparing the full `v0.2.0` codebase (`MacShell/*.qml`, `effects/macshell-refrac
   - `themes/sddm-macshell/Scene.qml:3, 38` still imports `Qt5Compat.GraphicalEffects` (`FastBlur`, `OpacityMask`).
   - Per `LOCKSCREEN.md`, `KScreenLocker` 6.8.3 remains the sole authentication boundary (no custom Wayland lock daemon).
 - **Scope:** Port `themes/sddm-macshell/Scene.qml` from `Qt5Compat.GraphicalEffects` to pure Qt 6 `MultiEffect`, upgrade typography/specular clock & glass login capsule to match macOS 26 Tahoe, and provide an opt-in readable wallpaper sync helper for SDDM without altering PAM or `KScreenLocker` security policies.
+- **Status (`0.3.0`):** Implemented & verified (`Scene.qml`/`Main.qml` pure Qt 6 `MultiEffect` with zero `Qt5Compat`, specular clock + adaptive Light/Dark glass login capsule, user-scoped KDE-guarded CAS helper `integrations/sddm_wallpaper_sync.py`; Qt 6.12 `qmllint`/`qmlcachegen`, Light/Dark standalone renders, unit tests, and `public_export.py` PASS; KScreenLocker/PAM/host SDDM untouched). Main-desktop SDDM acceptance: NOT TESTED (by design, no host SDDM changes).
 
 ### P2.3 — Graduate Offline-First Desktop Widgets from `ExtraWidgets.qml`
 - **Current Codebase Finding:**

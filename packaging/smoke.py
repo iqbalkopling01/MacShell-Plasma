@@ -69,7 +69,7 @@ def main() -> int:
     parser.add_argument("--qmlcachegen", type=Path, help="optional Qt 6 qmlcachegen executable for real bytecode/binding compilation")
     args = parser.parse_args()
     source = Path(__file__).resolve().parent.parent
-    files = sorted((source / "MacShell").rglob("*.qml"))
+    files = sorted((source / "MacShell").rglob("*.qml")) + sorted((source / "themes/sddm-macshell").rglob("*.qml"))
     if args.qmllint:
         result = subprocess.run([str(args.qmllint), "--ignore-settings", "--only-explicit-categories",
                                  "--syntax", "error", "--syntax.duplicate-ids", "error", *map(str, files)],
