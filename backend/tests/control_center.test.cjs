@@ -802,6 +802,7 @@ const nativeDndSrc = fs.readFileSync(require('node:path').join(__dirname, '../..
 assert.doesNotMatch(nativeDndSrc, /function\s+setManual\s*\([^)]*\)\s*\{\s*if\s*\(!available\s*\|\|\s*busy\)/, 'NativeDnd.setManual must not silently drop Off/On changes while confirm timer is running');
 assert.doesNotMatch(nativeDndSrc, /function\s+setUntil\s*\([^)]*\)\s*\{\s*if\s*\(!available\s*\|\|\s*busy\)/, 'NativeDnd.setUntil must not silently drop preset changes while confirm timer is running');
 assert.doesNotMatch(source, /text:\s*ec\.modelData\s*\?\s*ec\.modelData\[0\]\s*:\s*""/, 'emojiGrid delegate must guard undefined modelData[0] before assigning to QString');
+assert.match(source, /function\s+spSelectTab\s*\(tab\)[\s\S]{0,160}?tab\s*===\s*"home"[\s\S]{0,120}?spSetMode\(tab\)/, 'spSelectTab must handle returning to home mode cleanly');
 
 // Sprint 3 (P1.2 Step 3): Sound & Display subpages (Night Shift 2500K-6500K + Dark Mode + Sound outputs/inputs/apps)
 const nightCtx = vm.createContext({

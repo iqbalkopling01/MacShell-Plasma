@@ -5821,7 +5821,7 @@ Scope {
                     spFocusTimer.restart();
                 }
                 function spSelectTab(tab) {
-                    if (tab === "apps" || tab === "actions" || tab === "clip" || tab === "emoji") {
+                    if (tab === "home" || tab === "apps" || tab === "actions" || tab === "clip" || tab === "emoji") {
                         spSetMode(tab);
                     } else if (tab === "files") {
                         spSetMode("home");
