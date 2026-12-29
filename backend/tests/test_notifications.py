@@ -55,6 +55,10 @@ class PrivateBusTests(unittest.TestCase):
         client = dbus.SessionBus(private=True)
         server = dbus.SessionBus(private=True)
         spoof = dbus.SessionBus(private=True)
+        # Closed private connections must not kill a later test's GLib loop:
+        # dbus-python otherwise exit(1)s when dispatching a disconnected bus.
+        for connection in (client, server, spoof):
+            connection.set_exit_on_disconnect(False)
         name = dbus.service.BusName('org.freedesktop.Notifications', server, do_not_queue=True)
         replies = []
         class Service(dbus.service.Object):

@@ -183,4 +183,81 @@ class GlassTests(unittest.TestCase):
             self.assertEqual(sent['cc']['materialStyle'],1)
             self.assertTrue(sent['cc']['largeSurface'])
 
+    def test_clear_vs_tinted_glass_variant_modulates_surface_uniforms(self):
+        import types
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'MACSHELL_PLASMA_CONFIG_DIR':tmp}):
+            clear_pref = glass.normalize({'renderer':'true-liquid-glass','profile':'ultra','variant':'clear'})
+            tinted_pref = glass.normalize({'variant':'tinted'}, clear_pref)
+            self.assertEqual(clear_pref['variant'], 'clear')
+            self.assertEqual(tinted_pref['variant'], 'tinted')
+            # Raw slider options stay untouched
+            self.assertEqual(clear_pref['options']['tint'], tinted_pref['options']['tint'])
+
+            c = glass.Controller(); c.available = True
+            c.dbus = types.SimpleNamespace(UInt32=int, Dictionary=lambda data,signature:dict(data))
+            sent = {}
+            c.endpoint = types.SimpleNamespace(
+                RegisterSurface=lambda key,data,**kw: (sent.__setitem__(key, dict(data)) or True),
+                UnregisterSurface=lambda key,**kw: sent.pop(key, None),
+                Status=lambda **kw: {'available':True,'registered':len(sent),'activeRegions':list(sent),'reason':'ready'},
+            )
+            c.surfaces = {'dock': {'id':'dock','radius':22,'width':460,'height':80}}
+            with patch('builtins.print'):
+                c.preferences = clear_pref; c.sync()
+                clear_sent = dict(sent['dock'])
+                c.preferences = tinted_pref; c.sync()
+                tinted_sent = dict(sent['dock'])
+            self.assertGreater(tinted_sent['tint'], clear_sent['tint'])
+            self.assertLess(tinted_sent['transparency'], clear_sent['transparency'])
+            self.assertGreater(clear_sent['highlight'], tinted_sent['highlight'])
+
+    def test_morph_subrects_and_per_region_blend_radius_survive_option_merge(self):
+        # P0.3: Spotlight morph descriptors carry sub0..sub3 + a per-region
+        # blendRadius; the global options merge must not overwrite the latter.
+        import types
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'MACSHELL_PLASMA_CONFIG_DIR':tmp}):
+            c=glass.Controller(); c.preferences=glass.normalize({'renderer':'true-liquid-glass','profile':'ultra'}); c.available=True
+            sent={}
+            c.dbus=types.SimpleNamespace(UInt32=int,Dictionary=lambda data,signature:dict(data))
+            c.endpoint=types.SimpleNamespace(
+                RegisterSurface=lambda key,data,**kw:(sent.__setitem__(key,dict(data)) or True),
+                UnregisterSurface=lambda key,**kw:sent.pop(key,None),
+                Status=lambda **kw:{'available':True,'registered':len(sent),'activeRegions':list(sent),'reason':'ready'})
+            c.surfaces={'spot':{'id':'spot','radius':32,'width':656,'height':220,'blendRadius':28,
+                'subCount':2,'sub0X':8,'sub0Y':8,'sub0W':640,'sub0H':48,'sub0R':24,
+                'sub1X':0,'sub1Y':56,'sub1W':656,'sub1H':164,'sub1R':32}}
+            with patch('builtins.print'):
+                c.sync()
+            fields=sent['spot']
+            self.assertEqual(fields['blendRadius'],28)
+            self.assertEqual(fields['subCount'],2)
+            self.assertEqual((fields['sub0W'],fields['sub0H'],fields['sub0R']),(640,48,24))
+            self.assertEqual((fields['sub1Y'],fields['sub1H'],fields['sub1R']),(56,164,32))
+            self.assertEqual(fields['materialStyle'],1)
+
+    def test_advanced_renderer_strips_morph_subrects_so_classic_bezel_never_clips_body(self):
+        # Regression: in 0.3.0, materialStyle=0 (Advanced Glass) evaluates sub0 as the
+        # full clipped bounds. Forwarding Spotlight resPanel's subCount=2 (sub0=48px pill,
+        # sub1=results body) discarded the entire results body while keeping activeRegions
+        # acknowledged (suppressing Native Blur). Advanced mode must strip subRects keys.
+        import types
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'MACSHELL_PLASMA_CONFIG_DIR':tmp}):
+            c=glass.Controller(); c.preferences=glass.normalize({'renderer':'advanced','profile':'ultra'}); c.available=True
+            sent={}
+            c.dbus=types.SimpleNamespace(UInt32=int,Dictionary=lambda data,signature:dict(data))
+            c.endpoint=types.SimpleNamespace(
+                RegisterSurface=lambda key,data,**kw:(sent.__setitem__(key,dict(data)) or True),
+                UnregisterSurface=lambda key,**kw:sent.pop(key,None),
+                Status=lambda **kw:{'available':True,'registered':len(sent),'activeRegions':list(sent),'reason':'ready'})
+            c.surfaces={'spot':{'id':'spot','radius':32,'width':656,'height':620,'blendRadius':28,
+                'subCount':2,'sub0X':8,'sub0Y':8,'sub0W':640,'sub0H':48,'sub0R':24,
+                'sub1X':0,'sub1Y':56,'sub1W':656,'sub1H':564,'sub1R':32}}
+            with patch('builtins.print'):
+                c.sync()
+            fields=sent['spot']
+            self.assertEqual(fields['materialStyle'],0)
+            self.assertNotIn('subCount',fields)
+            for k in list(fields):
+                self.assertFalse(k.startswith('sub0') or k.startswith('sub1'), f'unexpected morph key {k} in advanced mode')
+
 if __name__=='__main__': unittest.main()

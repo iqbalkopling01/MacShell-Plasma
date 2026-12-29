@@ -45,14 +45,26 @@ const workspace = {stackingOrder: [a, b, panel, hiddenTask], screens: [screen], 
 
 const snapshots = [];
 const completions = [];
+const shortcutCalls = [];
+const registeredShortcuts = {};
 let next;
 function callDBus(_service, _path, _interface, method, ...args) {
     if (method === "PublishState") snapshots.push(JSON.parse(args[0]));
     else if (method === "NextAction") next = args[0];
     else if (method === "Complete") completions.push({...JSON.parse(args[1]), requestId: args[0]});
+    else if (method === "SpotlightToggle" || method === "GlassFallback" || method === "CaptureHudToggle" || method === "TilePopoverToggle") shortcutCalls.push(method);
     else throw new Error("Unexpected D-Bus method " + method);
 }
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8"), {workspace, QTimer, callDBus, console, registerShortcut(){return true;}});
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8"), {
+    workspace, QTimer, callDBus, console,
+    registerShortcut(name, text, key, cb) { registeredShortcuts[name] = {text, key, cb}; return true; }
+});
+assert.ok(registeredShortcuts["macshell-capture-hud"], "KWin bridge must register macshell-capture-hud shortcut");
+registeredShortcuts["macshell-capture-hud"].cb();
+assert.ok(shortcutCalls.includes("CaptureHudToggle"), "macshell-capture-hud must invoke CaptureHudToggle over D-Bus");
+assert.ok(registeredShortcuts["macshell-tile-popover"], "KWin bridge must register macshell-tile-popover shortcut");
+registeredShortcuts["macshell-tile-popover"].cb();
+assert.ok(shortcutCalls.includes("TilePopoverToggle"), "macshell-tile-popover must invoke TilePopoverToggle over D-Bus");
 
 function flush() { timers.forEach(timer => timer.flush()); }
 function action(command) {
@@ -157,6 +169,81 @@ workspace.stackingOrder.push(fresh);
 workspace.windowAdded.emit(fresh);
 flush();
 assert.equal(snapshots.at(-1).windows.some(window => window.id === "new-window"), true);
+
+// P2.1 Window Tiling & Restore contracts (multi-monitor negative offset + fractional scale)
+const priorRect = {x: -1850, y: 110, width: 740, height: 520};
+fresh.frameGeometry = {...priorRect};
+fresh.output = screen; // geometry {-1920, 0, 1920, 1080}, scale 1.25
+assert.equal(snapshots.at(-1).windows.find(w => w.id === "new-window").canRestoreTile, false);
+const leftRes = action({action: "tile", windowId: "new-window", preset: "left", margin: 10, topInset: 28, bottomInset: 72});
+assert.equal(leftRes.ok, true);
+assert.equal(fresh.frameGeometry.x, -1910);
+assert.equal(fresh.frameGeometry.y, 38);
+assert.equal(fresh.frameGeometry.width, 945);
+assert.equal(fresh.frameGeometry.height, 960);
+assert.equal(snapshots.at(-1).windows.find(w => w.id === "new-window").canRestoreTile, true);
+
+// Chained tiles keep original pre-tile geometry for Restore
+const rightRes = action({action: "tile", windowId: "new-window", preset: "right", margin: 10, topInset: 28, bottomInset: 72});
+assert.equal(rightRes.ok, true);
+assert.equal(fresh.frameGeometry.x, -1910 + 945 + 10);
+assert.equal(fresh.frameGeometry.width, 945);
+assert.equal(fresh.frameGeometry.x + fresh.frameGeometry.width, -10);
+
+const tlRes = action({action: "tile", windowId: "new-window", preset: "topLeft", margin: 10, topInset: 28, bottomInset: 72});
+assert.equal(tlRes.ok, true);
+assert.equal(fresh.frameGeometry.height, 475);
+
+const brRes = action({action: "tile", windowId: "new-window", preset: "bottomRight", margin: 10, topInset: 28, bottomInset: 72});
+assert.equal(brRes.ok, true);
+assert.equal(fresh.frameGeometry.y, 38 + 475 + 10);
+assert.equal(fresh.frameGeometry.y + fresh.frameGeometry.height, 28 + 980 - 10);
+
+const fillRes = action({action: "tile", windowId: "new-window", preset: "fill", margin: 10, topInset: 28, bottomInset: 72});
+assert.equal(fillRes.ok, true);
+assert.deepEqual({...fresh.frameGeometry}, {x: -1910, y: 38, width: 1900, height: 960});
+
+// Restore returns exact prior geometry and clears canRestoreTile
+const restoreRes = action({action: "tile", windowId: "new-window", preset: "restore"});
+assert.equal(restoreRes.ok, true);
+assert.deepEqual({...fresh.frameGeometry}, priorRect);
+assert.equal(snapshots.at(-1).windows.find(w => w.id === "new-window").canRestoreTile, false);
+assert.equal(action({action: "tile", windowId: "new-window", preset: "restore"}).ok, false, "restore without prior geometry fails cleanly");
+
+// Center preserves window dimensions and centers inside work area
+const centerRes = action({action: "tile", windowId: "new-window", preset: "center", margin: 10, topInset: 28, bottomInset: 72});
+assert.equal(centerRes.ok, true);
+assert.equal(fresh.frameGeometry.width, 740);
+assert.equal(fresh.frameGeometry.height, 520);
+assert.equal(fresh.frameGeometry.x, -1920 + Math.round((1920 - 740) / 2));
+assert.equal(fresh.frameGeometry.y, 28 + Math.round((980 - 520) / 2));
+assert.equal(action({action: "tile", windowId: "new-window", preset: "restore"}).ok, true);
+
+// Maximized window is unmaximized before tiling, and Restore returns exact maximized state
+fresh.maximizeMode = 3;
+assert.equal(action({action: "tile", windowId: "new-window", preset: "left", margin: 8, topInset: 28}).ok, true);
+assert.equal(fresh.maximizeMode, 0);
+assert.equal(action({action: "tile", windowId: "new-window", preset: "restore"}).ok, true);
+assert.equal(fresh.maximizeMode, 3, "restore returns maximized state");
+fresh.maximizeMode = 0;
+
+// Fullscreen window is un-fullscreened before tiling, and Restore returns exact fullscreen state
+fresh.fullScreen = true;
+assert.equal(action({action: "tile", windowId: "new-window", preset: "right", margin: 8, topInset: 28}).ok, true);
+assert.equal(fresh.fullScreen, false);
+assert.equal(action({action: "tile", windowId: "new-window", preset: "restore"}).ok, true);
+assert.equal(fresh.fullScreen, true, "restore returns fullscreen state");
+fresh.fullScreen = false;
+
+// setGeometry direct action
+assert.equal(action({action: "setGeometry", windowId: "new-window", geometry: {x: -1800, y: 100, width: 640, height: 480}}).ok, true);
+assert.deepEqual({...fresh.frameGeometry}, {x: -1800, y: 100, width: 640, height: 480});
+
+// Non-resizeable window rejected
+fresh.resizeable = false;
+assert.equal(action({action: "tile", windowId: "new-window", preset: "right"}).ok, false);
+fresh.resizeable = true;
+
 workspace.windowRemoved.emit(fresh);
 flush();
 assert.equal(snapshots.at(-1).windows.some(window => window.id === "new-window"), false);

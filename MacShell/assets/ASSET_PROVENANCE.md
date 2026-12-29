@@ -29,6 +29,11 @@ MIT license. This notice does not replace component licenses.
   under the repository MIT license.
 - `themes/sddm-macshell/wallpaper.svg`: original vector landscape SVG; no
   external photograph is embedded.
+- `assets/wallpapers/tahoe-day.svg`, `assets/wallpapers/tahoe-night.svg`:
+  original clean-room vector/gradient alpine lake Day/Night dynamic wallpaper
+  pair authored for MacShell Plasma 0.3.0 under the repository MIT license
+  (pure SVG gradients and geometric Bezier silhouettes; no external assets,
+  embedded rasters, or proprietary artwork).
 - `newthemes/macshell-gtk{,-dark}/gtk-{3,4}.0/assets/*.svg`: simple geometric
   window-button SVGs; GTK4 palettes carry LGPL-2.1 `COPYING.adw-gtk3` and
   `THIRD_PARTY_NOTICES`.

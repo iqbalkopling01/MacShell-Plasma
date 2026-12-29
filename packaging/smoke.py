@@ -69,7 +69,7 @@ def main() -> int:
     parser.add_argument("--qmlcachegen", type=Path, help="optional Qt 6 qmlcachegen executable for real bytecode/binding compilation")
     args = parser.parse_args()
     source = Path(__file__).resolve().parent.parent
-    files = sorted((source / "MacShell").rglob("*.qml"))
+    files = sorted((source / "MacShell").rglob("*.qml")) + sorted((source / "themes/sddm-macshell").rglob("*.qml"))
     if args.qmllint:
         result = subprocess.run([str(args.qmllint), "--ignore-settings", "--only-explicit-categories",
                                  "--syntax", "error", "--syntax.duplicate-ids", "error", *map(str, files)],
@@ -94,7 +94,12 @@ def main() -> int:
         home.mkdir()
         runtime = base / "runtime"
         runtime.mkdir(mode=0o700)
-        environment = {key: value for key, value in os.environ.items() if not key.startswith("MACSHELL_PLASMA_")}
+        isolated_session_vars = {
+            "DBUS_SESSION_BUS_ADDRESS", "WAYLAND_DISPLAY", "DISPLAY",
+            "XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "XDG_SESSION_TYPE", "KDE_FULL_SESSION",
+        }
+        environment = {key: value for key, value in os.environ.items()
+                       if not key.startswith("MACSHELL_PLASMA_") and key not in isolated_session_vars}
         environment.update({"HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"),
                             "XDG_DATA_HOME": str(home / "data"), "XDG_STATE_HOME": str(home / "state"),
                             "XDG_RUNTIME_DIR": str(runtime)})

@@ -111,6 +111,17 @@ ShellRoot {
     MacWidgets { id: macWidgets; hub: sharedHub }
     ClockApp { id: clockApp; hub: sharedHub; appEnabled: clockApp.manualOverride ? clockApp.manualVal : macBar.clockAppEnabled }
     AboutApp { id: aboutApp; hub: sharedHub }
+    // Opt-in Stage Manager left-edge recent-window strip: off by default, zero cost when disabled.
+    Loader {
+        id: stageManagerLoader
+        active: macBar.settingsReady && macBar.stageManagerEnabled
+        source: active ? "StageManagerStrip.qml" : ""
+        onLoaded: {
+            item.bar = macBar;
+            item.dock = macDock;
+            item.hub = sharedHub;
+        }
+    }
 
     IpcHandler {
         target: "settings"
@@ -161,5 +172,18 @@ ShellRoot {
         function toggle(): void { macBar.gamingMode = !macBar.gaming; }
         function on(): void { macBar.gamingMode = true; }
         function off(): void { macBar.gamingMode = false; macBar.gamingAutoActive = false; }
+    }
+    IpcHandler {
+        target: "stagemanager"
+        function toggle(): bool { macBar.stageManagerEnabled = !macBar.stageManagerEnabled; return macBar.stageManagerEnabled; }
+        function set(on: bool): bool { macBar.stageManagerEnabled = on === true; return macBar.stageManagerEnabled; }
+        function status(): string {
+            if (!macBar.stageManagerEnabled || !stageManagerLoader.item) {
+                return JSON.stringify({enabled: macBar.stageManagerEnabled, loaded: false, maxStreams: 4, screens: []});
+            }
+            var s = stageManagerLoader.item.stripStatus();
+            s.loaded = true;
+            return JSON.stringify(s);
+        }
     }
 }

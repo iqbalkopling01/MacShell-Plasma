@@ -254,3 +254,32 @@ class SpotlightSafetyTests(unittest.TestCase):
                 self.assertEqual(saved['profile'], 'balanced')
                 self.assertEqual(saved['options']['blur'], 8)
                 self.assertEqual(launch.call_args.args[0], ['/verified/bin/qs', '--path', '/test/MacShell', 'ipc', 'call', 'visuals', 'fallback'])
+
+    def test_capture_hud_toggle_dispatches_ipc_and_fails_closed_when_locked(self):
+        app = bridge.BridgeApplication(mock.Mock(), FakeGLib(), mock.Mock(), Path('/test/main.js'))
+        app.bus.call_blocking.return_value = False
+        env = {'MACSHELL_PLASMA_QS_EXECUTABLE': '/verified/bin/qs', 'MACSHELL_PLASMA_QML_DIR': '/test/MacShell'}
+        with mock.patch.dict(bridge.os.environ, env), mock.patch.object(bridge.subprocess, 'Popen') as launch:
+            app.capture_hud_toggle()
+            self.assertEqual(launch.call_args.args[0], ['/verified/bin/qs', '--path',
+                '/test/MacShell', 'ipc', 'call', 'capture', 'toggle'])
+            launch.reset_mock()
+            app.bus.call_blocking.return_value = True
+            app.capture_hud_toggle()
+            app.bus.call_blocking.side_effect = RuntimeError('bus down')
+            app.capture_hud_toggle()
+            launch.assert_not_called()
+
+    def test_kdeconnect_owner_changed_updates_snapshot_without_activation(self):
+        bus = mock.Mock()
+        bus.name_has_owner.return_value = False
+        app = bridge.BridgeApplication(bus, FakeGLib(), mock.Mock(), Path('/test/main.js'))
+        app.watch_kdeconnect()
+        self.assertFalse(app.kdeconnect_available)
+        bus.get_object.assert_not_called()
+        app.kdeconnect_owner_changed('org.kde.kdeconnect', '', ':1.99')
+        self.assertTrue(app.kdeconnect_available)
+        self.assertTrue(app.state.get('kdeConnectAvailable'))
+        app.kdeconnect_owner_changed('org.kde.kdeconnect', ':1.99', '')
+        self.assertFalse(app.kdeconnect_available)
+        self.assertFalse(app.state.get('kdeConnectAvailable'))

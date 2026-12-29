@@ -4,6 +4,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -58,6 +59,86 @@ class ServicesTest(unittest.TestCase):
             response = svc.wallpaper(self.args("wallpaper", "--query", "--monitor", "DP-1"))
         self.assertEqual(response["map"], {"DP-1": "/tmp/a b#c.png"})
 
+    def test_wallpaper_refuses_mutation_outside_kde_and_restore_is_noop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pic = Path(tmp) / "day.svg"
+            pic.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+            env = {"XDG_CURRENT_DESKTOP": "niri", "XDG_STATE_HOME": tmp}
+            with patch.dict(os.environ, env, clear=False), patch.object(svc, "plasma_script") as send:
+                with self.assertRaisesRegex(svc.ServiceError, "KDE"):
+                    svc.wallpaper(self.args("wallpaper", str(pic)))
+                send.assert_not_called()
+                restored = svc.wallpaper(self.args("wallpaper", "--restore"))
+                self.assertEqual(restored, {"ok": True, "action": "wallpaper", "restored": False})
+                send.assert_not_called()
+
+    def test_wallpaper_multimonitor_atomic_switch_and_cas_restore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            day = base / "tahoe-day.svg"
+            night = base / "tahoe-night.svg"
+            day.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+            night.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+            env = {"XDG_CURRENT_DESKTOP": "KDE", "XDG_STATE_HOME": str(base / "state")}
+
+            # Initial multi-monitor state before MacShell mutates (matches real wallpaper_script([]) screen:0/screen:1 output)
+            orig_entries = [
+                {"monitor": "", "screen": 0, "plugin": "org.kde.image", "url": "file:///usr/share/wallpapers/orig0.png", "fillMode": 2, "geometry": {"x": 0, "width": 1920, "height": 1080}},
+                {"monitor": "", "screen": 1, "plugin": "org.kde.color", "url": "", "fillMode": 2, "geometry": {"x": 1920, "width": 2560, "height": 1440}},
+            ]
+            day_entries = [{**e, "plugin": "org.kde.image", "url": day.as_uri()} for e in orig_entries]
+            night_entries = [{**e, "plugin": "org.kde.image", "url": night.as_uri()} for e in orig_entries]
+
+            with patch.dict(os.environ, env, clear=False):
+                # 1. First switch to Day across both monitors in ONE atomic evaluateScript call
+                with patch.object(svc, "plasma_script", side_effect=[json.dumps({"before": orig_entries, "entries": day_entries})]) as send:
+                    res_day = svc.wallpaper(self.args("wallpaper", str(day)))
+                self.assertEqual(send.call_count, 1)
+                self.assertIn("var targets = [];", send.call_args.args[0])
+                self.assertEqual(len(res_day["wallpapers"]), 2)
+                lease_path = base / "state" / "macshell-plasma" / "wallpaper-lease.json"
+                self.assertTrue(lease_path.is_file())
+                lease1 = json.loads(lease_path.read_text())
+                self.assertEqual(lease1["original"]["screen:0"]["url"], "file:///usr/share/wallpapers/orig0.png")
+                self.assertEqual(lease1["original"]["screen:1"]["plugin"], "org.kde.color")
+                self.assertEqual(lease1["applied"]["screen:0"]["url"], day.as_uri())
+
+                # 2. Switch Day -> Night: original baseline preserved, applied updated
+                with patch.object(svc, "plasma_script", side_effect=[json.dumps({"before": day_entries, "entries": night_entries})]):
+                    res_night = svc.wallpaper(self.args("wallpaper", str(night)))
+                self.assertEqual(len(res_night["wallpapers"]), 2)
+                lease2 = json.loads(lease_path.read_text())
+                self.assertEqual(lease2["original"]["screen:0"]["url"], "file:///usr/share/wallpapers/orig0.png")
+                self.assertEqual(lease2["applied"]["screen:0"]["url"], night.as_uri())
+
+                # 3. CAS restore: user changed screen:1 manually, screen:0 still owned by MacShell
+                live_before_restore = [
+                    {**night_entries[0]},
+                    {**night_entries[1], "url": "file:///home/user/custom.jpg"},
+                ]
+                with patch.object(svc, "plasma_script", side_effect=[json.dumps(live_before_restore), json.dumps({"restored": ["screen:0"]})]) as restore_call:
+                    restored = svc.wallpaper(self.args("wallpaper", "--restore"))
+                self.assertTrue(restored["restored"])
+                self.assertEqual(restored["restoredMonitors"], ["screen:0"])
+                self.assertIn('if (plugin === "org.kde.image")', restore_call.call_args_list[1].args[0])
+                self.assertNotIn("file:///home/user/custom.jpg", restore_call.call_args_list[1].args[0])
+                self.assertFalse(lease_path.exists())
+
+    def test_tahoe_day_night_svg_assets_exist_and_are_clean_room(self):
+        import xml.etree.ElementTree as ET
+        wp_dir = Path(__file__).resolve().parent.parent / "MacShell" / "assets" / "wallpapers"
+        for name in ("tahoe-day.svg", "tahoe-night.svg"):
+            svg_path = wp_dir / name
+            self.assertTrue(svg_path.is_file(), f"Missing {svg_path}")
+            raw = svg_path.read_text(encoding="utf-8")
+            root = ET.fromstring(raw)
+            self.assertTrue(root.tag.endswith("svg"))
+            self.assertNotIn("data:image", raw.lower())
+            self.assertNotIn("apple", raw.lower())
+            stripped = raw.lower().replace("http://www.w3.org/2000/svg", "")
+            self.assertNotIn("http://", stripped)
+            self.assertNotIn("https://", stripped)
+
     def test_native_notification_history_uses_support_applet(self):
         with patch.object(svc, "qdbus", side_effect=['[508]', '']) as call:
             result = svc.notifications(self.args("notifications"))
@@ -99,7 +180,7 @@ class ServicesTest(unittest.TestCase):
 
     def test_nightlight_toggle_never_overwrites_schedule(self):
         state = {"ok": True, "available": True, "enabled": True, "running": False}
-        with patch.object(svc, "night_state", return_value=state), patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run") as command, patch.object(svc, "qdbus"), patch.object(svc.time, "sleep"):
+        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "KDE"}), patch.object(svc, "night_state", return_value=state), patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run") as command, patch.object(svc, "qdbus"), patch.object(svc.time, "sleep"):
             result = svc.nightlight(self.args("nightlight", "toggle"))
         self.assertFalse(result["requestedEnabled"])
         self.assertTrue(result["enabled"])
@@ -110,12 +191,45 @@ class ServicesTest(unittest.TestCase):
     def test_nightlight_waits_for_actual_reconfigured_state(self):
         before = {"ok": True, "available": True, "enabled": True, "running": True}
         after = {"ok": True, "available": True, "enabled": False, "running": False}
-        with patch.object(svc, "night_state", side_effect=[before, before, after]) as state, patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run"), patch.object(svc, "qdbus"), patch.object(svc.time, "sleep") as pause:
+        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "KDE"}), patch.object(svc, "night_state", side_effect=[before, before, after]) as state, patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run"), patch.object(svc, "qdbus"), patch.object(svc.time, "sleep") as pause:
             result = svc.nightlight(self.args("nightlight", "off"))
         self.assertEqual(state.call_count, 3)
         pause.assert_called_once_with(0.1)
         self.assertFalse(result["enabled"])
         self.assertFalse(result["pending"])
+
+    def test_nightlight_temperature_updates_only_night_temperature_in_kde(self):
+        before = {"ok": True, "available": True, "enabled": False, "running": False, "daylight": True, "inhibited": False, "targetTemperature": 6500, "nightTemperature": 4500}
+        after = {"ok": True, "available": True, "enabled": False, "running": False, "daylight": True, "inhibited": False, "targetTemperature": 6500, "nightTemperature": 3200}
+        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "KDE"}), patch.object(svc, "night_state", side_effect=[before, after]), patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run") as command, patch.object(svc, "qdbus") as bus, patch.object(svc.time, "sleep"):
+            result = svc.nightlight(self.args("nightlight", "temperature", "--temperature", "3200"))
+        self.assertEqual(result["requestedTemperature"], 3200)
+        self.assertEqual(result["nightTemperature"], 3200)
+        self.assertFalse(result["pending"], "Disabled Night Light should not hang waiting for daytime targetTemperature=6500 to change")
+        self.assertEqual(len(command.call_args_list), 1)
+        self.assertEqual(command.call_args.args[0][-2:], ["NightTemperature", "3200"])
+        bus.assert_called_once_with("org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure")
+
+    def test_nightlight_temperature_daytime_does_not_poll_or_claim_pending(self):
+        daytime = {"ok": True, "available": True, "enabled": True, "running": True, "daylight": True, "inhibited": False, "targetTemperature": 6500, "nightTemperature": 3400}
+        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "KDE"}), patch.object(svc, "night_state", side_effect=[daytime, daytime]) as state_fn, patch.object(svc, "executable", return_value="kwriteconfig6"), patch.object(svc, "run"), patch.object(svc, "qdbus"), patch.object(svc.time, "sleep") as pause:
+            result = svc.nightlight(self.args("nightlight", "temperature", "--temperature", "3400"))
+        self.assertEqual(state_fn.call_count, 2, "Daytime temperature update must not loop-poll 10x")
+        pause.assert_not_called()
+        self.assertFalse(result["pending"])
+        # Also verify night_state does not fall back to daytime 6500K when kreadconfig6 has no entry
+        raw_props = {"available": True, "enabled": True, "running": True, "daylight": True, "inhibited": False, "targetTemperature": 6500, "currentTemperature": 6500, "mode": 0}
+        with patch.object(svc, "bus_call", return_value=raw_props), patch.object(svc, "_read_night_temperature", return_value=None):
+            st = svc.night_state()
+        self.assertNotIn("nightTemperature", st, "Daytime targetTemperature=6500 must not be reported as nightTemperature")
+
+    def test_nightlight_refuses_kwinrc_mutation_outside_kde(self):
+        state = {"ok": True, "available": True, "enabled": True, "running": True, "targetTemperature": 4500}
+        for desktop in ("niri", "Hyprland", ""):
+            with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": desktop}, clear=False), patch.object(svc, "night_state", return_value=state), patch.object(svc, "run") as command:
+                with self.assertRaisesRegex(svc.ServiceError, "KDE"):
+                    svc.nightlight(self.args("nightlight", "temperature", "--temperature", "3400"))
+            command.assert_not_called()
 
     def test_lock_rejects_passwordless_screensaver_before_dispatch(self):
         with patch.object(svc, "lock_password_required", return_value=False), patch.object(svc, "qdbus") as bus:
@@ -181,12 +295,13 @@ class ServicesTest(unittest.TestCase):
         self.assertEqual(command.call_args_list[0].args[0][-4:],
                          ["org.kde.KWin", "/ColorPicker", "org.kde.kwin.ColorPicker", "pick"])
 
-    def capture_runner(self, copied=True):
+    def capture_runner(self, copied=True, expected_delay="250"):
         def perform(argv, **kwargs):
             if argv[0] == "spectacle":
                 self.assertIn("--new-instance", argv)
                 self.assertIn("--background", argv)
-                self.assertEqual(argv[argv.index("--delay") + 1], "250")
+                if expected_delay is not None:
+                    self.assertEqual(argv[argv.index("--delay") + 1], expected_delay)
                 Path(argv[argv.index("--output") + 1]).write_bytes(svc.PNG_SIGNATURE + b"test-png")
             if argv[0] == "wl-copy" and not copied:
                 raise svc.ServiceError("clipboard unavailable")
@@ -279,6 +394,40 @@ class ServicesTest(unittest.TestCase):
         self.assertEqual(result["opened"], "spectacle")
         self.assertNotIn("recording", result)
 
+    def test_screenshot_timer_and_pointer_flags_passed_to_spectacle(self):
+        cases = [
+            (("screenshot", "screen", "--timer", "3", "--pointer"), "--fullscreen", "3000", True),
+            (("screenshot", "window", "--timer", "10"), "--activewindow", "10000", False),
+            (("screenshot", "region", "--pointer"), "--region", "250", True),
+        ]
+        for cli, mode_flag, expected_delay, want_pointer in cases:
+            with self.subTest(cli=cli), tempfile.TemporaryDirectory() as directory, \
+                    patch.object(svc, "executable", side_effect=lambda value: value), \
+                    patch.object(svc, "run", side_effect=self.capture_runner(expected_delay=expected_delay)) as command, \
+                    patch.object(svc, "notify"):
+                svc.screenshot(self.args(*cli, "--directory", directory))
+                argv = command.call_args_list[0].args[0]
+                self.assertIn("--background", argv)
+                self.assertNotIn("--gui", argv)
+                self.assertIn(mode_flag, argv)
+                self.assertEqual(argv[argv.index("--delay") + 1], expected_delay)
+                self.assertEqual("--pointer" in argv, want_pointer)
+
+    def test_recording_pointer_and_stop_without_auto_activation(self):
+        with patch.object(svc, "executable", return_value="spectacle"), patch.object(svc, "detached") as launch:
+            result = svc.recording(self.args("recording", "region", "--pointer"))
+        launch.assert_called_once_with(["spectacle", "--gui", "--record", "region", "--pointer"])
+        self.assertEqual(result["mode"], "region")
+
+        # Stopping when Spectacle has no bus owner / no SNI must fail cleanly without auto-activation.
+        with patch.object(svc, "stop_spectacle_recording", return_value=False):
+            with self.assertRaisesRegex(svc.ServiceError, "not recording"):
+                svc.recording(self.args("recording", "stop"))
+
+        with patch.object(svc, "stop_spectacle_recording", return_value=True):
+            stopped = svc.recording(self.args("recording", "stop"))
+        self.assertEqual(stopped, {"ok": True, "action": "recording", "mode": "stop", "stopped": True})
+
     def test_csd_sync_invokes_csd_sync_session_with_auto_enable_flag(self):
         import sys
         fake_csd = type(sys)("csd")
@@ -324,6 +473,273 @@ class ServicesTest(unittest.TestCase):
                 safe = svc.search_folders(self.args("search-folders", "PWNED"))
                 self.assertEqual([item["path"] for item in safe["folders"]], [str(tricky)])
                 self.assertFalse((home / "PWNED").exists())
+
+    def test_search_local_finds_documents_pdfs_images_archives_with_kind_filter_and_budget(self):
+        with tempfile.TemporaryDirectory() as fake_home:
+            home = Path(fake_home)
+            docs = home / "Documents"
+            pics = home / "Pictures"
+            dl = home / "Downloads"
+            (docs / "Tahoe-Spec").mkdir(parents=True)
+            pics.mkdir(parents=True)
+            dl.mkdir(parents=True)
+            pdf = docs / "Tahoe-Design.pdf"
+            img = pics / "tahoe-wallpaper.png"
+            arc = dl / "tahoe-backup.tar.gz"
+            junk = dl / "tahoe-temp.tmp"
+            hidden = home / ".secret" / "tahoe-hidden.pdf"
+            hidden.parent.mkdir(parents=True)
+            for f in (pdf, img, arc, junk, hidden):
+                f.write_bytes(b"test")
+
+            env = {"HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config")}
+            with patch.dict("os.environ", env, clear=False):
+                t0 = svc.time.monotonic()
+                all_res = svc.search_local(self.args("search-local", "tahoe", "--kind", "all", "--limit", "10"))
+                elapsed_ms = (svc.time.monotonic() - t0) * 1000.0
+                self.assertTrue(all_res["ok"])
+                self.assertEqual(all_res["action"], "search-local")
+                self.assertLess(elapsed_ms, 100.0, "search-local must stay within <100ms budget")
+                by_name = {it["name"]: it for it in all_res["items"]}
+                self.assertIn("Tahoe-Spec", by_name)
+                self.assertTrue(by_name["Tahoe-Spec"]["isDir"])
+                self.assertIn("Tahoe-Design.pdf", by_name)
+                self.assertEqual(by_name["Tahoe-Design.pdf"]["category"], "PDF Document")
+                self.assertFalse(by_name["Tahoe-Design.pdf"]["isDir"])
+                self.assertIn("tahoe-wallpaper.png", by_name)
+                self.assertEqual(by_name["tahoe-wallpaper.png"]["category"], "Image")
+                self.assertIn("tahoe-backup.tar.gz", by_name)
+                self.assertEqual(by_name["tahoe-backup.tar.gz"]["category"], "Archive")
+                self.assertNotIn("tahoe-temp.tmp", by_name)
+                self.assertNotIn("tahoe-hidden.pdf", by_name)
+
+                files_only = svc.search_local(self.args("search-local", "tahoe", "--kind", "files"))
+                self.assertTrue(all(not it["isDir"] for it in files_only["items"]))
+                self.assertEqual(len(files_only["items"]), 3)
+
+                folders_only = svc.search_local(self.args("search-local", "tahoe", "--kind", "folders"))
+                self.assertEqual([it["name"] for it in folders_only["items"]], ["Tahoe-Spec"])
+
+    def test_eject_unmounts_removable_drives_and_reports_when_none(self):
+        lsblk_payload = json.dumps({
+            "blockdevices": [
+                {"name": "nvme0n1", "path": "/dev/nvme0n1", "rm": False, "hotplug": False, "type": "disk",
+                 "children": [{"name": "nvme0n1p1", "path": "/dev/nvme0n1p1", "rm": False, "hotplug": False,
+                               "type": "part", "mountpoints": ["/"]}]},
+                {"name": "sdb", "path": "/dev/sdb", "rm": True, "hotplug": True, "type": "disk",
+                 "children": [{"name": "sdb1", "path": "/dev/sdb1", "rm": True, "hotplug": True,
+                               "type": "part", "mountpoints": ["/run/media/user/USB"], "label": "USB"}]},
+            ]
+        })
+        cmds = []
+        def fake_run(argv, **kwargs):
+            cmds.append(list(argv))
+            if Path(argv[0]).name == "lsblk":
+                return subprocess.CompletedProcess(argv, 0, lsblk_payload, "")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        with patch.object(svc, "executable", side_effect=lambda *names: names[0]), \
+             patch.object(svc, "run", side_effect=fake_run):
+            res = svc.eject_removable(self.args("eject"))
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["ejected"], ["/dev/sdb1"])
+        self.assertIn(["udisksctl", "unmount", "-b", "/dev/sdb1"], cmds)
+
+        empty_payload = json.dumps({"blockdevices": []})
+        with patch.object(svc, "executable", side_effect=lambda *names: names[0]), \
+             patch.object(svc, "run", return_value=subprocess.CompletedProcess(["lsblk"], 0, empty_payload, "")):
+            with self.assertRaises(svc.ServiceError):
+                svc.eject_removable(self.args("eject"))
+
+    def test_eject_never_unmounts_or_powers_off_system_or_mixed_disks(self):
+        # Even if rm="0" string or hotplug=True with /efi or crypt sibling, must refuse.
+        mixed_payload = json.dumps({
+            "blockdevices": [
+                {"name": "nvme0n1", "path": "/dev/nvme0n1", "rm": "0", "hotplug": "0", "type": "disk",
+                 "children": [{"name": "nvme0n1p1", "path": "/dev/nvme0n1p1", "rm": "0", "type": "part", "mountpoints": ["/efi"]}]},
+                {"name": "sda", "path": "/dev/sda", "rm": True, "hotplug": True, "type": "disk",
+                 "children": [
+                     {"name": "sda1", "path": "/dev/sda1", "rm": True, "type": "part", "mountpoints": ["/run/media/user/USB"]},
+                     {"name": "sda2", "path": "/dev/sda2", "rm": True, "type": "crypt", "mountpoints": ["/var/log"]},
+                 ]},
+            ]
+        })
+        with patch.object(svc, "executable", side_effect=lambda *names: names[0]), \
+             patch.object(svc, "run", return_value=subprocess.CompletedProcess(["lsblk"], 0, mixed_payload, "")):
+            with self.assertRaises(svc.ServiceError):
+                svc.eject_removable(self.args("eject"))
+
+    def test_clipboard_prune_preserves_non_text_and_entries_beyond_limit(self):
+        import hashlib
+        klipper = self._fake_klipper(["fresh1", "fresh2", "fresh3", "expired_old"])
+        now = 1_800_000_000.0
+        old_hash = hashlib.sha256(b"expired_old").hexdigest()
+        with tempfile.TemporaryDirectory() as fake_home:
+            home = Path(fake_home)
+            state_dir = home / ".local" / "state" / "macshell-plasma"
+            state_dir.mkdir(parents=True)
+            (state_dir / "clipboard-seen.json").write_text(json.dumps({
+                hashlib.sha256(b"fresh1").hexdigest(): now - 60,
+                hashlib.sha256(b"fresh2").hexdigest(): now - 120,
+                hashlib.sha256(b"fresh3").hexdigest(): now - 180,
+                old_hash: now - 7200,
+            }))
+            env = {"HOME": str(home), "XDG_STATE_HOME": str(home / ".local/state"), "XDG_DATA_HOME": str(home / ".local/share")}
+            with patch.dict("os.environ", env, clear=False), \
+                 patch.object(svc, "_klipper_interface", return_value=klipper), \
+                 patch.object(svc.time, "time", return_value=now):
+                # Limit=2 with --prune must NOT wipe fresh3 (beyond limit=2)!
+                res = svc.clipboard(self.args("clipboard", "list", "--limit", "2", "--retention", "30m", "--prune"))
+                self.assertEqual(len(res["items"]), 2)
+                self.assertEqual(klipper.items, ["fresh1", "fresh2", "fresh3"])
+
+        # When Klipper contains a non-text (empty getClipboardHistoryItem) entry, prune must NOT clear Klipper
+        class NonTextKlipper:
+            def __init__(self):
+                self.cleared = 0
+            def getClipboardHistoryMenu(self):
+                return ["[Image 100x100]", "old text"]
+            def getClipboardHistoryItem(self, idx):
+                return "" if idx == 0 else "old text"
+            def clearClipboardHistory(self):
+                self.cleared += 1
+        nt = NonTextKlipper()
+        with tempfile.TemporaryDirectory() as fake_home:
+            home = Path(fake_home)
+            state_dir = home / ".local" / "state" / "macshell-plasma"
+            state_dir.mkdir(parents=True)
+            (state_dir / "clipboard-seen.json").write_text(json.dumps({
+                hashlib.sha256(b"old text").hexdigest(): now - 7200,
+            }))
+            env = {"HOME": str(home), "XDG_STATE_HOME": str(home / ".local/state"), "XDG_DATA_HOME": str(home / ".local/share")}
+            with patch.dict("os.environ", env, clear=False), \
+                 patch.object(svc, "_klipper_interface", return_value=nt), \
+                 patch.object(svc.time, "time", return_value=now):
+                res = svc.clipboard(self.args("clipboard", "list", "--retention", "30m", "--prune"))
+                self.assertEqual(res["items"], [])
+                self.assertEqual(nt.cleared, 0, "Must never clear Klipper history when non-text image entries exist")
+
+    def test_empty_trash_uses_ktrash_when_available(self):
+        with patch.object(svc, "executable", return_value="ktrash6"), \
+             patch.object(svc, "run", return_value=subprocess.CompletedProcess(["ktrash6"], 0, "", "")) as run_mock:
+            res = svc.empty_trash(self.args("empty-trash"))
+        self.assertTrue(res["ok"])
+        run_mock.assert_called_once_with(["ktrash6", "--empty"])
+
+    def test_osd_policy_subcommand_routes_modes(self):
+        import sys
+        fake_osd = type(sys)("osd_policy")
+        calls = []
+        fake_osd.apply = lambda mode: (calls.append(mode) or {"ok": True, "mode": mode, "changed": mode != "status"})
+        with patch.dict(sys.modules, {"osd_policy": fake_osd}):
+            res = svc.osd_policy(self.args("osd-policy", "enable"))
+            self.assertTrue(res["ok"])
+            res2 = svc.osd_policy(self.args("osd-policy", "restore"))
+            self.assertTrue(res2["ok"])
+        self.assertEqual(calls, ["enable", "restore"])
+
+    def _fake_klipper(self, initial_items: list[str]):
+        class FakeKlipper:
+            def __init__(self, items):
+                self.items = list(items)
+                self.cleared_contents = 0
+                self.cleared_history = 0
+                self.set_calls = []
+
+            def getClipboardHistoryMenu(self):
+                return [item[:80] for item in self.items]
+
+            def getClipboardHistoryItem(self, idx):
+                i = int(idx)
+                return self.items[i] if 0 <= i < len(self.items) else ""
+
+            def setClipboardContents(self, text):
+                val = str(text)
+                self.set_calls.append(val)
+                self.items = [x for x in self.items if x != val]
+                self.items.insert(0, val)
+
+            def clearClipboardHistory(self):
+                self.cleared_history += 1
+                self.items = []
+
+            def clearClipboardContents(self):
+                self.cleared_contents += 1
+
+        return FakeKlipper(initial_items)
+
+    def test_clipboard_popup_remains_backward_compatible(self):
+        with patch.object(svc, "qdbus", return_value="") as qdbus_mock:
+            res = svc.clipboard(self.args("clipboard"))
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["opened"], "klipper")
+        qdbus_mock.assert_called_once_with("org.kde.klipper", "/klipper", "showKlipperPopupMenu")
+
+    def test_clipboard_list_copy_delete_clear_and_retention_via_klipper_dbus(self):
+        import hashlib
+        klipper = self._fake_klipper([
+            "https://kde.org/plasma",
+            "#0a84ff",
+            "Old note from last week",
+        ])
+        now = 1_800_000_000.0
+        old_hash = hashlib.sha256(b"Old note from last week").hexdigest()
+        recent_hash = hashlib.sha256(b"https://kde.org/plasma").hexdigest()
+        color_hash = hashlib.sha256(b"#0a84ff").hexdigest()
+
+        with tempfile.TemporaryDirectory() as fake_home:
+            home = Path(fake_home)
+            state_dir = home / ".local" / "state" / "macshell-plasma"
+            state_dir.mkdir(parents=True)
+            (state_dir / "clipboard-seen.json").write_text(json.dumps({
+                recent_hash: now - 120,
+                color_hash: now - 600,
+                old_hash: now - 3600 * 48,
+            }))
+            env = {
+                "HOME": str(home),
+                "XDG_STATE_HOME": str(home / ".local" / "state"),
+                "XDG_DATA_HOME": str(home / ".local" / "share"),
+            }
+            with patch.dict("os.environ", env, clear=False), \
+                 patch.object(svc, "_klipper_interface", return_value=klipper), \
+                 patch.object(svc.time, "time", return_value=now):
+                # 1. Default retention returns all 3 items
+                listed = svc.clipboard(self.args("clipboard", "list", "--retention", "default"))
+                self.assertTrue(listed["ok"])
+                self.assertEqual(len(listed["items"]), 3)
+                self.assertEqual(listed["items"][0]["text"], "https://kde.org/plasma")
+                self.assertEqual(listed["items"][1]["text"], "#0a84ff")
+                self.assertEqual(listed["items"][1]["hash"], color_hash)
+
+                # 2. 30m retention filters expired item without touching Klipper unless --prune
+                short = svc.clipboard(self.args("clipboard", "list", "--retention", "30m"))
+                self.assertEqual([it["text"] for it in short["items"]], ["https://kde.org/plasma", "#0a84ff"])
+                self.assertEqual(len(klipper.items), 3)
+
+                # 3. 30m retention with --prune removes expired item from Klipper
+                pruned = svc.clipboard(self.args("clipboard", "list", "--retention", "30m", "--prune"))
+                self.assertEqual([it["text"] for it in pruned["items"]], ["https://kde.org/plasma", "#0a84ff"])
+                self.assertEqual(klipper.items, ["https://kde.org/plasma", "#0a84ff"])
+
+                # 4. Copy rejects stale hash, succeeds with matching hash
+                with self.assertRaises(svc.ServiceError):
+                    svc.clipboard(self.args("clipboard", "copy", "--index", "1", "--hash", "0000dead"))
+                copied = svc.clipboard(self.args("clipboard", "copy", "--index", "1", "--hash", color_hash))
+                self.assertTrue(copied["ok"])
+                self.assertEqual(klipper.items[0], "#0a84ff")
+
+                # 5. Delete removes only target item and preserves remaining order
+                deleted = svc.clipboard(self.args("clipboard", "delete", "--index", "0", "--hash", color_hash))
+                self.assertTrue(deleted["ok"])
+                self.assertEqual(klipper.items, ["https://kde.org/plasma"])
+
+                # 6. Clear wipes Klipper history and contents
+                cleared = svc.clipboard(self.args("clipboard", "clear"))
+                self.assertTrue(cleared["ok"])
+                self.assertEqual(klipper.items, [])
+                self.assertGreaterEqual(klipper.cleared_history, 1)
+                self.assertGreaterEqual(klipper.cleared_contents, 1)
 
 
 if __name__ == "__main__":

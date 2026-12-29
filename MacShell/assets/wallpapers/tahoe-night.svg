@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050914"/>
+      <stop offset="38%" stop-color="#0C1730"/>
+      <stop offset="72%" stop-color="#172A54"/>
+      <stop offset="100%" stop-color="#274073"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="68%" cy="30%" r="42%">
+      <stop offset="0%" stop-color="#DDF0FF" stop-opacity="0.44"/>
+      <stop offset="30%" stop-color="#6EA6FF" stop-opacity="0.22"/>
+      <stop offset="68%" stop-color="#355BA8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0C1730" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="0.25">
+      <stop offset="0%" stop-color="#2AD1B6" stop-opacity="0"/>
+      <stop offset="35%" stop-color="#32D4C4" stop-opacity="0.20"/>
+      <stop offset="68%" stop-color="#6C7BFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#9A5CFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="farPeakN" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#335287"/>
+      <stop offset="55%" stop-color="#1C3159"/>
+      <stop offset="100%" stop-color="#111F3B"/>
+    </linearGradient>
+    <linearGradient id="midPeakN" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#1D345E"/>
+      <stop offset="55%" stop-color="#122242"/>
+      <stop offset="100%" stop-color="#0B152B"/>
+    </linearGradient>
+    <linearGradient id="nearPeakN" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F1C36"/>
+      <stop offset="60%" stop-color="#091224"/>
+      <stop offset="100%" stop-color="#050A14"/>
+    </linearGradient>
+    <linearGradient id="nightLake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1C396B"/>
+      <stop offset="28%" stop-color="#10254A"/>
+      <stop offset="65%" stop-color="#09162E"/>
+      <stop offset="100%" stop-color="#040A17"/>
+    </linearGradient>
+    <linearGradient id="moonShimmer" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#B8DEFF" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="horizonGlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6CB2FF" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#6CB2FF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="3840" height="2160" fill="url(#nightSky)"/>
+  <rect width="3840" height="1480" fill="url(#moonGlow)"/>
+
+  <!-- Subtle aurora ribbon -->
+  <path d="M-120,460 C560,280 1240,510 1980,340 C2680,180 3260,410 3960,260 L3960,520 C3240,650 2640,430 1920,570 C1180,710 520,520 -120,660 Z" fill="url(#aurora)"/>
+
+  <!-- Minimal geometric starfield -->
+  <g fill="#E6F2FF">
+    <circle cx="340" cy="210" r="2.2" opacity="0.65"/>
+    <circle cx="620" cy="360" r="1.6" opacity="0.45"/>
+    <circle cx="880" cy="175" r="2.6" opacity="0.72"/>
+    <circle cx="1190" cy="295" r="1.8" opacity="0.50"/>
+    <circle cx="1460" cy="145" r="2.1" opacity="0.60"/>
+    <circle cx="1740" cy="260" r="1.5" opacity="0.48"/>
+    <circle cx="2040" cy="180" r="2.5" opacity="0.70"/>
+    <circle cx="2310" cy="290" r="1.7" opacity="0.52"/>
+    <circle cx="2940" cy="195" r="2.3" opacity="0.68"/>
+    <circle cx="3220" cy="310" r="1.9" opacity="0.55"/>
+    <circle cx="3490" cy="160" r="2.4" opacity="0.65"/>
+    <circle cx="3680" cy="285" r="1.6" opacity="0.42"/>
+    <circle cx="490" cy="510" r="1.5" opacity="0.38"/>
+    <circle cx="1320" cy="480" r="1.7" opacity="0.42"/>
+    <circle cx="3110" cy="470" r="1.6" opacity="0.40"/>
+  </g>
+
+  <!-- Distant moonlit alpine ridge (identical silhouette geometry to tahoe-day.svg for seamless transition) -->
+  <path d="M0,1260 L0,1040 C260,960 470,840 720,855 C960,870 1150,980 1420,930 C1720,875 1940,680 2240,670 C2520,660 2740,810 3010,835 C3290,860 3560,740 3840,795 L3840,1260 Z" fill="url(#farPeakN)"/>
+
+  <!-- Mid-ground alpine ridge -->
+  <path d="M0,1310 L0,1110 C310,1045 580,900 890,935 C1210,970 1490,1115 1820,1065 C2150,1015 2440,835 2790,850 C3130,865 3470,1010 3840,955 L3840,1310 Z" fill="url(#midPeakN)"/>
+
+  <!-- Foreground shoreline ridge -->
+  <path d="M0,1360 L0,1195 C380,1140 760,1210 1160,1170 C1580,1128 1920,1235 2360,1205 C2840,1172 3360,1085 3840,1145 L3840,1360 Z" fill="url(#nearPeakN)"/>
+
+  <!-- Night alpine glass lake -->
+  <rect x="0" y="1335" width="3840" height="825" fill="url(#nightLake)"/>
+  <rect x="0" y="1335" width="3840" height="145" fill="url(#horizonGlow)"/>
+
+  <!-- Reflected ridge silhouettes -->
+  <path d="M0,1350 C420,1415 840,1495 1290,1460 C1740,1425 2120,1595 2580,1585 C3040,1575 3440,1445 3840,1495 L3840,1350 Z" fill="#071024" opacity="0.52"/>
+  <path d="M0,1350 C520,1450 1120,1560 1760,1510 C2400,1460 3080,1625 3840,1545 L3840,1350 Z" fill="#040A17" opacity="0.38"/>
+
+  <!-- Moonlit surface ripples -->
+  <ellipse cx="2560" cy="1435" rx="720" ry="16" fill="url(#moonShimmer)" opacity="0.80"/>
+  <ellipse cx="2490" cy="1520" rx="540" ry="12" fill="url(#moonShimmer)" opacity="0.56"/>
+  <ellipse cx="2610" cy="1625" rx="410" ry="10" fill="url(#moonShimmer)" opacity="0.40"/>
+  <ellipse cx="2420" cy="1760" rx="290" ry="8" fill="url(#moonShimmer)" opacity="0.28"/>
+  <ellipse cx="1220" cy="1685" rx="480" ry="9" fill="#46D6C6" opacity="0.10"/>
+  <ellipse cx="1520" cy="1910" rx="640" ry="11" fill="#6F86FF" opacity="0.09"/>
+</svg>

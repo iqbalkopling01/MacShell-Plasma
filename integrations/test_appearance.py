@@ -1,12 +1,91 @@
 #!/usr/bin/env python3
 """Isolated HOME tests: never reach the live session D-Bus or apply a real palette."""
+import configparser
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 import appearance as a
+
+
+def emulate_kwriteconfig6(argv):
+    """Test-only KConfig INI writer used only when headless CI lacks kwriteconfig6."""
+    file_path, groups, key, delete, value = None, [], None, False, None
+    i = 1
+    while i < len(argv):
+        arg = argv[i]
+        if arg == '--file':
+            file_path = Path(argv[i + 1]); i += 2
+        elif arg == '--group':
+            groups.append(argv[i + 1]); i += 2
+        elif arg == '--key':
+            key = argv[i + 1]; i += 2
+        elif arg == '--type':
+            i += 2
+        elif arg == '--notify':
+            i += 1
+        elif arg == '--delete':
+            delete = True; i += 1
+        else:
+            value = arg; i += 1
+    section = ']['.join(groups)
+    parser = configparser.RawConfigParser(strict=False, delimiters=('=',), interpolation=None)
+    parser.optionxform = str
+    if file_path.exists():
+        parser.read(file_path, encoding='utf-8')
+    if delete:
+        if parser.has_section(section):
+            parser.remove_option(section, key)
+            if not parser.options(section):
+                parser.remove_section(section)
+    else:
+        if not parser.has_section(section):
+            parser.add_section(section)
+        parser.set(section, key, value)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    with file_path.open('w', encoding='utf-8') as handle:
+        parser.write(handle, space_around_delimiters=False)
+
+
+def _synthetic_niri_kdeglobals_bytes():
+    palette_keys = (
+        'BackgroundAlternate', 'BackgroundNormal', 'DecorationFocus', 'DecorationHover',
+        'ForegroundActive', 'ForegroundInactive', 'ForegroundLink', 'ForegroundNegative',
+        'ForegroundNeutral', 'ForegroundNormal', 'ForegroundPositive', 'ForegroundVisited',
+    )
+    palette_sections = (
+        'Colors:Button', 'Colors:Selection', 'Colors:Tooltip', 'Colors:View',
+        'Colors:Window', 'Colors:Complementary', 'Colors:Header',
+        'Colors:Header][Inactive', 'Colors:Menu',
+    )
+    lines = [
+        '# Synthetic values; exact generate_kdeglobals section/key structure.',
+        '# Audited writer SHA256 59472cdfe2964bd43b9ab61c71ea23fab0febbadf0bc8ccede746969607d077a',
+        '[ColorEffects:Disabled]',
+        'Color=#345678', 'ColorAmount=0.5', 'ColorEffect=3',
+        'ContrastAmount=0', 'ContrastEffect=0', 'IntensityAmount=0', 'IntensityEffect=0', '',
+        '[ColorEffects:Inactive]',
+        'ChangeSelectionColor=true', 'Color=#345678', 'ColorAmount=0.025', 'ColorEffect=0',
+        'ContrastAmount=0.1', 'ContrastEffect=0', 'Enable=false',
+        'IntensityAmount=0', 'IntensityEffect=0', '',
+    ]
+    for section in palette_sections:
+        lines.append(f'[{section}]')
+        lines.extend(f'{key}=#345678' for key in palette_keys)
+        lines.append('')
+    lines.extend([
+        '[General]', 'font=FixtureFont,11', 'ColorScheme=Darkly', '',
+        '[Icons]', 'Theme=FixtureIcons', '',
+        '[KDE]', 'widgetStyle=Darkly', '',
+        '[WM]',
+        'activeBackground=#345678', 'activeBlend=#345678', 'activeForeground=#345678',
+        'inactiveBackground=#345678', 'inactiveBlend=#345678', 'inactiveForeground=#345678',
+    ])
+    return ('\n'.join(lines) + '\n').encode('utf-8')
 
 
 class AppearanceTests(unittest.TestCase):
@@ -44,12 +123,14 @@ class AppearanceTests(unittest.TestCase):
     def command(self, argv):
         self.calls.append(argv)
         if argv[0] == 'kwriteconfig6':
-            # Test the actual KConfig writer against only the isolated HOME.
-            import subprocess
-            result = subprocess.run(argv, capture_output=True, text=True,
-                env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS='unix:path=/nonexistent'))
-            if result.returncode:
-                raise a.AppearanceError(result.stderr)
+            if shutil.which('kwriteconfig6'):
+                # Test the actual KConfig writer against only the isolated HOME.
+                result = subprocess.run(argv, capture_output=True, text=True,
+                    env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS='unix:path=/nonexistent'))
+                if result.returncode:
+                    raise a.AppearanceError(result.stderr)
+            else:
+                emulate_kwriteconfig6(argv)
         elif argv[0] == 'plasma-apply-colorscheme':
             a.write('kdeglobals', 'General', 'ColorScheme', argv[1])
             a.write('kdeglobals', 'Colors:Window', 'BackgroundNormal', '30,30,30' if argv[1].endswith('Dark') else '245,245,245')
@@ -473,7 +554,7 @@ class ReceiptTests(unittest.TestCase):
     def test_full_generator_new_palette_keys_removed_without_touching_fonts_icons(self):
         self.prepare_receipt()
         baseline=a.read_config('kdeglobals')
-        generated=(Path(__file__).parent/'fixtures/niri-kdeglobals-synthetic.ini').read_bytes()
+        generated=_synthetic_niri_kdeglobals_bytes()
         with patch.object(a,'niri_receipt_owner',return_value=True):
             token=a.writer_receipt('apply-gtk-theme.sh')['token']
             a.writer_receipt('apply-gtk-theme.sh',token,'kdeglobals',a.hashlib.sha256(generated).hexdigest())

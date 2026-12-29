@@ -553,17 +553,16 @@ Scope {
             WlrLayershell.layer: WlrLayer.Bottom
             WlrLayershell.keyboardFocus: ((renameSheet.open || linkSheet.open || emojiSheet.open) && !root.picking) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+            property list<Region> widgetCutoutRegions: []
+            function addWidgetCutout(r) { if (widgetCutoutRegions.indexOf(r) < 0) widgetCutoutRegions = widgetCutoutRegions.concat([r]); }
+            function removeWidgetCutout(r) { widgetCutoutRegions = widgetCutoutRegions.filter(x => x !== r); }
+
             // The whole screen takes the pointer (empty desktop: selection rectangle, right-click menu) EXCEPT
-            //   * a Player widget's buttons, which live in the widgets window and still have to be clickable, and
+            //   * interactive desktop widgets (Player, Notes, Reminders), which live in the widgets window and must stay clickable, and
             //   * everything, while the widgets are being edited (the widgets window needs the pointer then).
             mask: Region {
                 item: root.widgetsEditing ? null : iconLayer
-                regions: [
-                    Region { item: pr0; intersection: Intersection.Subtract },
-                    Region { item: pr1; intersection: Intersection.Subtract },
-                    Region { item: pr2; intersection: Intersection.Subtract },
-                    Region { item: pr3; intersection: Intersection.Subtract }
-                ]
+                regions: w.widgetCutoutRegions
             }
 
             // any glass (right-click menu or a sheet) on screen?
@@ -693,11 +692,19 @@ Scope {
                 id: iconLayer
                 anchors.fill: parent
 
-                // hit areas of the Player widgets' buttons, cut out of the mask above
-                Item { id: pr0; x: root.playerRect(w.modelData.name, 0, 0); y: root.playerRect(w.modelData.name, 0, 1); width: root.playerRect(w.modelData.name, 0, 2); height: root.playerRect(w.modelData.name, 0, 3) }
-                Item { id: pr1; x: root.playerRect(w.modelData.name, 1, 0); y: root.playerRect(w.modelData.name, 1, 1); width: root.playerRect(w.modelData.name, 1, 2); height: root.playerRect(w.modelData.name, 1, 3) }
-                Item { id: pr2; x: root.playerRect(w.modelData.name, 2, 0); y: root.playerRect(w.modelData.name, 2, 1); width: root.playerRect(w.modelData.name, 2, 2); height: root.playerRect(w.modelData.name, 2, 3) }
-                Item { id: pr3; x: root.playerRect(w.modelData.name, 3, 0); y: root.playerRect(w.modelData.name, 3, 1); width: root.playerRect(w.modelData.name, 3, 2); height: root.playerRect(w.modelData.name, 3, 3) }
+                // hit areas of interactive desktop widgets, cut out of the desktop mask dynamically
+                Repeater {
+                    model: (root.hub && root.hub.widgets && Quickshell.screens.length > 0 && Quickshell.screens[0].name === w.modelData.name)
+                        ? root.hub.widgets.playerRects : []
+                    delegate: Item {
+                        id: prBox
+                        required property var modelData
+                        x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]
+                        Region { id: prRegion; item: prBox; intersection: Intersection.Subtract }
+                        Component.onCompleted: w.addWidgetCutout(prRegion)
+                        Component.onDestruction: w.removeWidgetCutout(prRegion)
+                    }
+                }
 
                 // A local monitor-sized wallpaper copy is the source for the right-click menu's glass.
                 // It is never visible on screen: opacity 0 (a ShaderEffectSource ignores its source's own opacity, the same idiom the

@@ -1,6 +1,9 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+import os
+import plasma_shortcuts
 from plasma_shortcuts import Manager, ACTIONS, DEFAULTS, LEGACY, META, encode, decode
 
 class FakeAPI:
@@ -73,5 +76,32 @@ class ShortcutTests(unittest.TestCase):
     def test_no_registration_rejected(self):
         self.api.live = False
         with self.assertRaises(RuntimeError): self.m.apply()
+    def test_restore_outside_kde_or_without_dbus_is_clean_noop(self):
+        base = Path(self.tmp.name)
+        env = {'XDG_CONFIG_HOME': str(base/'cfg'), 'XDG_STATE_HOME': str(base/'st'), 'XDG_CURRENT_DESKTOP': 'niri'}
+        with patch.dict(os.environ, env, clear=False), patch.object(plasma_shortcuts, 'NativeAPI', side_effect=AssertionError('must not touch D-Bus outside KDE')):
+            self.assertEqual(plasma_shortcuts.main(['restore']), 0)
+        self.assertFalse((base/'st').exists())
+        env_kde_offline = {'XDG_CONFIG_HOME': str(base/'cfg'), 'XDG_STATE_HOME': str(base/'st'), 'XDG_CURRENT_DESKTOP': 'KDE', 'MACSHELL_NESTED_REFRACTION': ''}
+        with patch.dict(os.environ, env_kde_offline, clear=False), patch.object(plasma_shortcuts, 'NativeAPI', side_effect=RuntimeError('no session bus')):
+            self.assertEqual(plasma_shortcuts.main(['restore']), 0)
+    def test_activate_outside_kde_is_refused(self):
+        base = Path(self.tmp.name)
+        env = {'XDG_CONFIG_HOME': str(base/'cfg'), 'XDG_STATE_HOME': str(base/'st'), 'XDG_CURRENT_DESKTOP': 'Hyprland'}
+        with patch.dict(os.environ, env, clear=False), patch.object(plasma_shortcuts, 'NativeAPI', side_effect=AssertionError('must not touch D-Bus outside KDE')):
+            with self.assertRaises(RuntimeError):
+                plasma_shortcuts.main(['activate'])
+
+    def test_capture_shortcut_registered_and_restored_with_meta_shift_5(self):
+        self.assertEqual(DEFAULTS.get('capture'), 'Meta+Shift+5')
+        self.assertIn('capture', ACTIONS)
+        self.assertEqual(ACTIONS['capture'][1], 'macshell-capture-hud')
+        self.m.apply()
+        self.assertEqual(self.api.get(ACTIONS['capture']), encode('Meta+Shift+5'))
+        self.assertEqual(self.m.status()['shortcuts']['capture'], 'Meta+Shift+5')
+        with self.assertRaises(ValueError):
+            self.m.apply({'primary': 'Meta', 'alternate': 'Meta+Space', 'capture': 'Meta+L'})
+        self.m.restore()
+        self.assertEqual(self.api.get(ACTIONS['capture']), [])
 
 if __name__ == '__main__': unittest.main()

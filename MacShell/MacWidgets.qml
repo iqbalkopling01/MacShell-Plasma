@@ -44,8 +44,11 @@ Scope {
     readonly property real glassLiquid: dock ? dock.glassLiquid : 1.0
     readonly property real glassRim: dock ? dock.glassRim : 0.45
     readonly property real glassGrain: dock ? dock.glassGrain : 0.03
-    // widgets keep their own look: the shell's Light / Dark setting does not change them (each widget's own style still can)
-    readonly property bool darkGlass: true
+    // Widgets follow the shell's Light / Dark and Clear / Tinted Tahoe glass modes (individual widget wmode can still override).
+    readonly property bool darkGlass: PlasmaAppearance.darkMode
+    readonly property string glassVariant: PlasmaVisuals.variant
+    readonly property alias extras: extraWidgets
+    ExtraWidgets { id: extraWidgets; host: root }
     // Control Center border colour (follows the wallpaper's dominant colour)
     readonly property color borderTint: (hub && hub.bar) ? hub.bar.menuBorderColor : "#8A9AB5"
 
@@ -57,7 +60,10 @@ Scope {
     property int rev: 0                    // bumped on every change to the list, so Settings bindings can re-evaluate count()
 
     readonly property var styleNames: ({ liquid: "Liquid Glass", normal: "Normal", light: "Light", dark: "Dark" })
-    readonly property var typeNames: ({ weather: "Weather", calendar: "Calendar", clock: "Clock", player: "Player", image: "Image" })
+    readonly property var typeNames: ({
+        weather: "Weather", calendar: "Calendar", clock: "Clock", player: "Player", image: "Image",
+        batteries: "Batteries", notes: "Notes", reminders: "Reminders"
+    })
     readonly property var sizeNames: ({ small: "Small", medium: "Medium", large: "Large" })
     function dims(size) {
         var b = size === "large" ? [375, 385] : (size === "medium" ? [395, 185] : [185, 185]);
@@ -327,7 +333,8 @@ Scope {
             wmodel.clear();
             for (var i = 0; i < o.widgets.length; i++) {
                 var w = o.widgets[i];
-                if (!w || (w.type !== "weather" && w.type !== "calendar" && w.type !== "clock" && w.type !== "player" && w.type !== "image")) continue;
+                if (!w || (w.type !== "weather" && w.type !== "calendar" && w.type !== "clock" && w.type !== "player" && w.type !== "image"
+                           && w.type !== "batteries" && w.type !== "notes" && w.type !== "reminders")) continue;
                 wmodel.append({ wid: String(w.id || ("w" + i)), wtype: w.type,
                                 wstyle: w.type === "image" ? "normal" : (w.type === "clock" || w.type === "player")
                                     ? ((w.style === "light" || w.style === "dark") ? w.style : "liquid")
@@ -373,12 +380,12 @@ Scope {
         running: root.player !== null && root.player.isPlaying && root.count("player") > 0
         onTriggered: { try { root.player.positionChanged(); } catch (err) { } }
     }
-    // screen rectangles of the Player widgets: they stay clickable while the rest of the layer is click-through
+    // screen rectangles of interactive widgets (Player, Notes, Reminders): they stay clickable while the rest of the layer is click-through
     readonly property var playerRects: {
         var r = rev, out = [];
         for (var i = 0; i < wmodel.count; i++) {
             var m = wmodel.get(i);
-            if (m.wtype !== "player") continue;
+            if (m.wtype !== "player" && m.wtype !== "notes" && m.wtype !== "reminders") continue;
             var d = dims(m.wsize);
             out.push([m.wx, m.wy, d[0], d[1]]);
         }
@@ -721,22 +728,33 @@ Scope {
 
             WlrLayershell.namespace: "macshell-plasma-widgets"
             WlrLayershell.layer: WlrLayer.Bottom
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: extraWidgets.reminderInputActive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-            // click-through unless editing; only the Player widgets (up to 4) take clicks, for their buttons
+            property list<Region> interactiveRegions: []
+            function addInteractiveRegion(r) { if (interactiveRegions.indexOf(r) < 0) interactiveRegions = interactiveRegions.concat([r]); }
+            function removeInteractiveRegion(r) { interactiveRegions = interactiveRegions.filter(x => x !== r); }
+
+            // click-through unless editing; all interactive widgets (Player, Notes, Reminders) take clicks dynamically
             mask: Region {
                 item: root.editing ? ui : null
-                regions: [ Region { item: hit0 }, Region { item: hit1 }, Region { item: hit2 }, Region { item: hit3 } ]
+                regions: win.interactiveRegions
             }
 
             Item {
                 id: ui
                 anchors.fill: parent
 
-                Item { id: hit0; x: root.pr(0, 0); y: root.pr(0, 1); width: root.pr(0, 2); height: root.pr(0, 3) }
-                Item { id: hit1; x: root.pr(1, 0); y: root.pr(1, 1); width: root.pr(1, 2); height: root.pr(1, 3) }
-                Item { id: hit2; x: root.pr(2, 0); y: root.pr(2, 1); width: root.pr(2, 2); height: root.pr(2, 3) }
-                Item { id: hit3; x: root.pr(3, 0); y: root.pr(3, 1); width: root.pr(3, 2); height: root.pr(3, 3) }
+                Repeater {
+                    model: root.playerRects
+                    delegate: Item {
+                        id: hitBox
+                        required property var modelData
+                        x: modelData[0]; y: modelData[1]; width: modelData[2]; height: modelData[3]
+                        Region { id: hitRegion; item: hitBox }
+                        Component.onCompleted: win.addInteractiveRegion(hitRegion)
+                        Component.onDestruction: win.removeInteractiveRegion(hitRegion)
+                    }
+                }
 
                 Rectangle {   // slight dim while editing
                     anchors.fill: parent
@@ -893,5 +911,33 @@ Scope {
         target: "widgets"
         function refresh(): void { root.refresh(); }
         function edit(on: bool): void { root.editing = on; }
+        function add(type: string, style: string, size: string): bool {
+            if (["weather", "calendar", "clock", "player", "image", "batteries", "notes", "reminders"].indexOf(type) < 0) return false;
+            return root.addWidget(type, style || "liquid", size || "small");
+        }
+        function clear(): void {
+            wmodel.clear();
+            root.recount();
+            root.scheduleSave();
+        }
+        function setNote(text: string): void { extraWidgets.setNotesText(text); }
+        function addReminder(text: string): void { extraWidgets.addReminder(text); }
+        function toggleReminder(lineNo: int): void { extraWidgets.toggleReminder(lineNo); }
+        function state(): string {
+            var items = [];
+            for (var i = 0; i < wmodel.count; ++i) {
+                var m = wmodel.get(i);
+                items.push({ id: m.wid, type: m.wtype, style: m.wstyle, size: m.wsize, mode: m.wmode });
+            }
+            return JSON.stringify({
+                count: wmodel.count,
+                darkGlass: root.darkGlass,
+                glassVariant: root.glassVariant,
+                widgets: items,
+                batteries: extraWidgets.batteries,
+                notesText: extraWidgets.notesText,
+                reminders: extraWidgets.reminders
+            });
+        }
     }
 }

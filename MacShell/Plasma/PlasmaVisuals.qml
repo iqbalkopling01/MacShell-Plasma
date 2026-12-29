@@ -8,6 +8,7 @@ Singleton {
     property string profile: "balanced"
     property string renderer: "native"
     property string effectiveRenderer: "native"
+    property string variant: "clear"
     property bool advancedAvailable: false
     property string rendererError: ""
     property var activeRegions: []
@@ -34,11 +35,13 @@ Singleton {
     function iconSource(name) { return iconSources[name] || ""; }
     function motion(ms) { return reducedMotion ? Math.min(80, ms) : ms; }
     function materialAlpha(dark, role, tint, refracted) {
-        if (refracted === true) return 0.035;
-        var base = role === "bar" ? (dark ? 0.56 : 0.64)
-                 : role === "dock" ? (dark ? 0.54 : 0.67)
-                 : role === "tooltip" ? 0.80 : (dark ? 0.72 : 0.80);
-        return Math.max(0.08, Math.min(0.97, base + (tint - 0.42)*0.30
+        var tinted = variant === "tinted";
+        if (refracted === true) return tinted ? (dark ? 0.14 : 0.18) : 0.035;
+        var base = role === "bar" ? (dark ? 0.50 : 0.58)
+                 : role === "dock" ? (dark ? 0.50 : 0.62)
+                 : role === "tooltip" ? 0.76 : (dark ? 0.68 : 0.76);
+        var variantShift = tinted ? 0.14 : -0.10;
+        return Math.max(0.08, Math.min(0.97, base + variantShift + (tint - 0.42)*0.30
                                       + (0.78-options.transparency)*0.65 + (options.tint-0.15)*0.35));
     }
     function send(message) { if (controller.running) controller.write(JSON.stringify(message) + "\n"); }
@@ -56,6 +59,10 @@ Singleton {
             : value === "ultra" ? (renderer === "true-liquid-glass" ? "true-liquid-glass" : "advanced")
             : "native";
         send({op:"preferences",profile:value,renderer:nextRenderer});
+    }
+    function setVariant(value) {
+        if (["clear","tinted"].indexOf(value) < 0) return;
+        send({op:"preferences",variant:value});
     }
     function setOption(key,value) { var patch = {}; patch[key] = value; send({op:"preferences",options:patch}); }
     function resetDefaults() { send({op:"reset"}); }
@@ -86,6 +93,7 @@ Singleton {
                     var state=JSON.parse(line);
                     root.profile=state.profile; root.renderer=state.renderer;
                     root.effectiveRenderer=state.effectiveRenderer;
+                    if (state.variant === "clear" || state.variant === "tinted") root.variant=state.variant;
                     root.advancedAvailable=state.advancedAvailable === true;
                     root.rendererError=state.rendererError || "";
                     if (JSON.stringify(root.options) !== JSON.stringify(state.options)) root.options=state.options;

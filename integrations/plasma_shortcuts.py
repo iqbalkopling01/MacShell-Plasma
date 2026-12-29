@@ -5,8 +5,12 @@ import argparse, fcntl, json, os, sys
 from pathlib import Path
 from PyQt6.QtGui import QKeySequence
 
-DEFAULTS = {"primary": "Meta", "alternate": "Meta+Space"}
-ACTIONS = {name: ["kwin", "macshell-spotlight-" + name, "KWin", "MacShell Spotlight (" + name + ")"] for name in DEFAULTS}
+DEFAULTS = {"primary": "Meta", "alternate": "Meta+Space", "capture": "Meta+Shift+5"}
+ACTIONS = {
+    "primary": ["kwin", "macshell-spotlight-primary", "KWin", "MacShell Spotlight (primary)"],
+    "alternate": ["kwin", "macshell-spotlight-alternate", "KWin", "MacShell Spotlight (alternate)"],
+    "capture": ["kwin", "macshell-capture-hud", "KWin", "MacShell Capture & Recording HUD"],
+}
 LEGACY = ["plasmashell", "activate application launcher", "plasmashell", "Activate Application Launcher"]
 META = 16777250
 
@@ -35,11 +39,19 @@ def atomic_json(path, value):
     temporary.replace(path)
 
 
+def kde_session_active():
+    if os.environ.get("MACSHELL_NESTED_REFRACTION") == "1" or os.environ.get("WAYLAND_DISPLAY") == "macshell-refraction-nested":
+        return False
+    return "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":")
+
+
 class NativeAPI:
     def __init__(self):
         import dbus
         self.dbus = dbus
         self.bus = dbus.SessionBus()
+        if not self.bus.name_has_owner("org.kde.kglobalaccel"):
+            raise RuntimeError("KDE global shortcuts service (org.kde.kglobalaccel) is not active")
         self.api = dbus.Interface(self.bus.get_object("org.kde.kglobalaccel", "/kglobalaccel"), "org.kde.KGlobalAccel")
     def get(self, action): return [int(x) for x in self.api.shortcut(action) if int(x)]
     def owner(self, key): return [str(x) for x in self.api.action(key)]
@@ -62,13 +74,16 @@ class Manager:
     def status(self):
         prefs = self.preferences(); active = self.lease() is not None and self.api.registered()
         actual = {k: decode(self.api.get(a)) for k, a in ACTIONS.items()} if active else prefs
-        audit = {key: self.api.owner(encode(key)[0]) for key in ["Meta", "Meta+Space", "Meta+V", "Meta+L"]}
+        audit = {key: self.api.owner(encode(key)[0]) for key in ["Meta", "Meta+Space", "Meta+Shift+5", "Meta+V", "Meta+L"]}
         return {"ok": True, "active": active, "shortcuts": actual, "defaults": DEFAULTS, "audit": audit}
     def apply(self, prefs=None):
         if not self.api.registered(): raise RuntimeError("Start MacShell before configuring its shortcuts")
-        prefs = prefs or self.preferences(); keys = {k: encode(prefs[k]) for k in DEFAULTS}
+        effective = self.preferences()
+        if prefs is not None:
+            effective.update(prefs)
+        keys = {k: encode(effective[k]) for k in DEFAULTS}
         flat = [key for values in keys.values() for key in values]
-        if len(flat) != len(set(flat)): raise ValueError("Primary and alternate shortcuts must differ")
+        if len(flat) != len(set(flat)): raise ValueError("Configured shortcuts must differ")
         for key in flat:
             owner = self.api.owner(key)
             if owner and owner[:2] not in [a[:2] for a in ACTIONS.values()] and not (key == META and owner[:2] == LEGACY[:2]):
@@ -111,6 +126,8 @@ class Manager:
         for action in ACTIONS.values(): self.api.unregister(action)
         try: self.api.unregister(["kwin", "macshell-glass-fallback", "KWin", "MacShell Instant Native Blur Fallback"])
         except Exception: pass
+        try: self.api.unregister(["kwin", "macshell-tile-popover", "KWin", "MacShell Window Move & Resize"])
+        except Exception: pass
         return {"ok": True, "restored": bool(lease)}
 
 
@@ -121,18 +138,33 @@ def main(argv=None):
     a = p.parse_args(argv)
     config = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home()/".config")))/"macshell-plasma/shortcuts.json"
     state = Path(os.environ.get("XDG_STATE_HOME", str(Path.home()/".local/state")))/"macshell-plasma-shortcuts/lease.json"
+    if not kde_session_active():
+        if a.mode == "restore":
+            result = {"ok": True, "restored": False}
+        elif a.mode == "status":
+            result = {"ok": True, "active": False, "shortcuts": Manager(None, config, state).preferences(), "defaults": DEFAULTS, "audit": {}}
+        else:
+            raise RuntimeError("KDE global shortcuts require an active KDE session")
+        print(json.dumps(result, ensure_ascii=False)); return 0
     state.parent.mkdir(parents=True, exist_ok=True)
     with (state.parent/"lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        manager = Manager(NativeAPI(), config, state)
-        if a.mode == "status": result = manager.status()
-        elif a.mode == "restore": result = manager.restore()
+        if a.mode == "restore":
+            try:
+                api = NativeAPI()
+            except Exception:
+                result = {"ok": True, "restored": False}
+            else:
+                result = Manager(api, config, state).restore()
         else:
-            prefs = dict(DEFAULTS) if a.mode == "reset" else manager.preferences()
-            if a.mode == "set":
-                if a.name is None: p.error("set requires primary or alternate")
-                prefs[a.name] = a.value
-            result = manager.apply(prefs)
+            manager = Manager(NativeAPI(), config, state)
+            if a.mode == "status": result = manager.status()
+            else:
+                prefs = dict(DEFAULTS) if a.mode == "reset" else manager.preferences()
+                if a.mode == "set":
+                    if a.name is None: p.error("set requires primary, alternate, or capture")
+                    prefs[a.name] = a.value
+                result = manager.apply(prefs)
     print(json.dumps(result, ensure_ascii=False)); return 0
 
 if __name__ == "__main__":

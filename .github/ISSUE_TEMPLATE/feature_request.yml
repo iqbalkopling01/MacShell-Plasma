@@ -1,0 +1,15 @@
+name: Feature request
+description: Describe a concrete use case and native integration boundaries.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use case
+      description: What user action or problem should improve?
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Proposed behavior and constraints
+      description: Mention relevant upstream/native capabilities and fallback expectations.

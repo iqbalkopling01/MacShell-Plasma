@@ -869,6 +869,7 @@ def restore(session_only=False):
         result = dict(ok=True, restored=restored, skipped=skipped)
     if not session_only:
         result['cssRecovery'] = restore_gtk_css()
+        result['menuChromeRestore'] = _load_portal_menu_consistency().restore(portal=False, menu_chrome=True)
     return result
 
 
@@ -949,9 +950,52 @@ def restore_gtk_css():
         return {'ok': True, 'restored': True, 'file': str(path)}
 
 
+def _load_portal_menu_consistency():
+    import importlib.util
+    import sys
+    mod = sys.modules.get('portal_menu_consistency')
+    if mod is not None:
+        return mod
+    import importlib.util
+    helper_path = Path(__file__).resolve().with_name('portal_menu_consistency.py')
+    spec = importlib.util.spec_from_file_location('portal_menu_consistency', helper_path)
+    if spec is None or spec.loader is None:
+        raise AppearanceError(f'Unable to load {helper_path}')
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules['portal_menu_consistency'] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def consistency_status():
+    return _load_portal_menu_consistency().status()
+
+
+def portal_enable():
+    return _load_portal_menu_consistency().enable_portal()
+
+
+def portal_restore():
+    return _load_portal_menu_consistency().restore(portal=True, menu_chrome=False)
+
+
+def menu_chrome_enable():
+    return _load_portal_menu_consistency().enable_menu_chrome()
+
+
+def menu_chrome_restore():
+    return _load_portal_menu_consistency().restore(portal=False, menu_chrome=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action', choices=['status', 'apply', 'reconcile', 'restore', 'restore-session', 'migrate_baseline', 'migrate_gtk_css', 'restore_gtk_css', 'capture_profile', 'writer_receipt'])
+    p.add_argument('action', choices=[
+        'status', 'apply', 'reconcile', 'restore', 'restore-session',
+        'migrate_baseline', 'migrate_gtk_css', 'restore_gtk_css',
+        'capture_profile', 'writer_receipt',
+        'consistency-status', 'portal-enable', 'portal-restore',
+        'menu-chrome-enable', 'menu-chrome-restore',
+    ])
     p.add_argument('--mode', choices=['light', 'dark', 'auto'])
     p.add_argument('--sync', choices=['true', 'false'])
     p.add_argument('--macos-buttons', choices=['true', 'false'])
@@ -966,11 +1010,21 @@ def main():
         if args.action == 'writer_receipt':
             print(json.dumps(writer_receipt(args.writer, args.token, args.expected_name, args.expected_sha256, args.expected_mode)))
             return 0
+        action_map = {
+            'consistency-status': consistency_status,
+            'portal-enable': portal_enable,
+            'portal-restore': portal_restore,
+            'menu-chrome-enable': menu_chrome_enable,
+            'menu-chrome-restore': menu_chrome_restore,
+        }
+        if args.action in action_map:
+            print(json.dumps(action_map[args.action]()))
+            return 0
         value = apply(args.mode, None if args.sync is None else args.sync == 'true',
                       None if args.macos_buttons is None else args.macos_buttons == 'true', args.conflict_choice) if args.action == 'apply' else (restore(session_only=True) if args.action == 'restore-session' else globals()[args.action]())
         print(json.dumps(value))
         return 0
-    except (AppearanceError, OSError) as error:
+    except (AppearanceError, OSError, ValueError) as error:
         print(json.dumps({'ok': False, 'error': str(error)}))
         return 1
 

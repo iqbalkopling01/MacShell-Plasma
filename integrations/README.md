@@ -136,3 +136,19 @@ Smoke test target: ambil screenshot tiap mode dan batalkan region, salin lalu pa
 - [Klipper](https://github.com/KDE/plasma-workspace/blob/master/klipper/klipper.cpp), [ScreenSaver D-Bus](https://github.com/KDE/kscreenlocker/blob/master/dbus/org.freedesktop.ScreenSaver.xml), [LogoutPrompt](https://github.com/KDE/plasma-workspace/blob/master/logout-greeter/org.kde.LogoutPrompt.xml).
 - [busctl JSON](https://www.freedesktop.org/software/systemd/man/latest/busctl.html).
 - [Quickshell BackgroundEffect](https://quickshell.org/docs/v0.3.0/types/Quickshell.Wayland/BackgroundEffect/) dan [protokol KWin](https://github.com/KDE/kwin/blob/master/src/wayland/backgroundeffect_v1.cpp).
+
+## Portal & Context-Menu Consistency Helper (`portal_menu_consistency.py`, Opt-In)
+
+Both features are strictly **opt-in**, **KDE-guarded** (no-op on Niri/Hyprland), and backed by a compare-and-swap (CAS) lease at `$XDG_STATE_HOME/macshell-plasma/portal-menu-lease.json`:
+
+1. **Native KDE file pickers (`GTK_USE_PORTAL=1`)**: writes a KDE-guarded Plasma session drop-in at `$XDG_CONFIG_HOME/plasma-workspace/env/macshell-portal.sh` so Chrome/Helium/Electron/GTK apps use `xdg-desktop-portal-kde` on next KDE login.
+2. **Breeze / Darkly popup menu chrome alignment**: aligns `breezerc` (`MenuOpacity`, `MenuItemDrawStrongFocus`) and `darklyrc` (`CornerRadius`, `MenuMargin`, `MenuOpacity`, `MenuItemDrawStrongFocus`) with MacShell's menu chrome; also accessible via `integrations/appearance.py` (`menu-chrome-enable` / `menu-chrome-restore` / `portal-enable` / `portal-restore` / `consistency-status`).
+
+```sh
+python3 integrations/portal_menu_consistency.py status
+python3 integrations/portal_menu_consistency.py enable-portal
+python3 integrations/portal_menu_consistency.py enable-menu-chrome
+python3 integrations/portal_menu_consistency.py restore
+```
+
+Uninstall (`packaging/install.py --uninstall`) automatically restores lease-owned entries while preserving any external user edits.
