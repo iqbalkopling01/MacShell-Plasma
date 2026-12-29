@@ -321,7 +321,7 @@ Scope {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: "Linux® is a registered trademark of Linus Torvalds.\nMacShell Plasma 0.2.0\nBased on MacShell 0.5.3"
+                    text: "Linux® is a registered trademark of Linus Torvalds.\nMacShell Plasma 0.3.0\nBased on MacShell 0.5.3"
                     color: pal.text3
                     font.family: root.fontForWeight(Font.Normal, root.fam); font.pixelSize: 10
                     lineHeight: 1.1

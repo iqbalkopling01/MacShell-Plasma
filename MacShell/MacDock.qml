@@ -3626,7 +3626,7 @@ Scope {
                             y: 138
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
-                            text: I18n.tr("Plasma port 0.2.0 \u2022 KDE Plasma Wayland \u2022 Quickshell")
+                            text: I18n.tr("Plasma port 0.3.0 \u2022 KDE Plasma Wayland \u2022 Quickshell")
                             color: pal.text2
                             font.family: root.fontForWeight(Font.Normal, pal.fam)
                             font.pixelSize: 12
